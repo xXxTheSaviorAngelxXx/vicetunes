@@ -1,0 +1,17 @@
+# Fallback page view against the fake player: open it from the Devices screen, check the back rule.
+wait 6
+expect-top true
+touch 390 57        # the "This phone" chip opens the Devices screen
+wait 1.5
+expect-top false
+touch 200 487       # "Open Spotify's page"
+wait 4
+expect-top false
+shot pageview
+back                # nothing to go back to inside the page: leaves the page view
+wait 1.5
+expect-top false    # the Devices screen
+shot devices
+back
+wait 1.5
+expect-top true     # Now Playing again: back belongs to the game

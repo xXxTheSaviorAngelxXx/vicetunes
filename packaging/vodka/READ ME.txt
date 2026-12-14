@@ -1,0 +1,29 @@
+Vodka 0.7.2 with ViceTunes support
+==================================
+
+The normal Vodka cannot show ViceTunes on the phone or the radio yet. This vodka.exe can.
+
+How to use it
+  1. Have Vodka 0.7.2 installed and close the game and the Vodka launcher.
+  2. In your Vodka folder, rename  vodka.exe  to  vodka-original.exe
+  3. Copy the vodka.exe from this folder into your Vodka folder.
+  4. Run  Install-ViceTunes.exe  and pick that Vodka folder.
+
+This is a beta, so keep your original file.
+
+Use it with Vodka 0.7.2 only. If you update Vodka, the update replaces this file and ViceTunes
+disappears from the phone until there is a matching ViceTunes release.
+The first start can take longer, because Vodka refreshes its own shader list.
+To go back: delete this vodka.exe and rename vodka-original.exe to vodka.exe.
+
+This is a modified version of VODKA by skuza, changed on 2026-12-14. It is not an official Vodka
+release, so please do not report its problems to the Vodka team. Report them to ViceTunes:
+https://github.com/xXxTheSaviorAngelxXx/vicetunes/issues
+
+Licence: GPL-3.0-or-later, see LICENSE.txt in this folder. It comes without any warranty.
+The complete source code of this file, with its build scripts, is in
+Vodka-0.7.2-ViceTunes-source.zip, next to the ViceTunes download:
+https://github.com/xXxTheSaviorAngelxXx/vicetunes/releases/tag/v0.9.0
+The original Vodka: https://github.com/skuza-oss/vodka
+The radio part is based on GTA-VI-Spotify-Radio by c4k3ss (MIT), see LICENSE-radio.txt.
+The icon label uses the Inter font (OFL 1.1), see LICENSE-Inter.txt.

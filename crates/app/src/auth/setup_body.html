@@ -1,0 +1,35 @@
+<div class="brand">ViceTunes</div>
+<h1>Connect your Spotify</h1>
+<p class="lede">ViceTunes plays Spotify on the in-game phone. Spotify only allows a few users per developer app, so you make your own free one (about two minutes), then log in. Needs Spotify Premium.</p>
+<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{PERCENT}}"><i style="width: {{PERCENT}}%"></i></div>
+{{FLASH}}
+<section class="step">
+<h2><span class="num">1</span> Create a Spotify app</h2>
+<ol>
+<li>Open the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Spotify developer dashboard</a> and log in with your Premium account.</li>
+<li>Click <b>Create app</b>. Name it anything, for example <code>ViceTunes</code>. Description: anything.</li>
+<li>Under <b>APIs used</b> tick <b>Web API</b>. Accept the terms and save.</li>
+</ol>
+</section>
+<section class="step">
+<h2><span class="num">2</span> Add the redirect URI</h2>
+<p>In your app open <b>Settings</b>, find <b>Redirect URIs</b>, paste this exact address, click <b>Add</b>, then <b>Save</b>. Spotify rejects <code>localhost</code>, so it must be the numeric address <code>127.0.0.1</code>.</p>
+<div class="copy"><input type="text" id="ruri" readonly value="{{REDIRECT_URI}}" aria-label="Redirect URI"><button type="button" class="quiet" data-copy="ruri">Copy</button></div>
+</section>
+<section class="step{{DONE_CLIENT}}">
+<h2><span class="num">3</span> Paste your Client ID</h2>
+<p>Still in <b>Settings</b>, copy the <b>Client ID</b> (32 characters). It is not a secret. ViceTunes never needs the Client Secret.</p>
+<form method="post" action="/client-id" autocomplete="off">
+<input type="hidden" name="csrf" value="{{CSRF}}">
+<div class="row"><input type="text" name="client_id" value="{{CLIENT_ID}}" placeholder="0123456789abcdef0123456789abcdef" spellcheck="false" maxlength="64" aria-label="Client ID" required style="flex:1"><button type="submit">Save</button></div>
+</form>
+</section>
+<section class="step{{DONE_LOGIN}}">
+<h2><span class="num">4</span> Log in with Spotify</h2>
+<p>{{LOGIN_TEXT}}</p>
+<form method="post" action="/login">
+<input type="hidden" name="csrf" value="{{CSRF}}">
+<div class="row"><button type="submit"{{LOGIN_DISABLED}}>Log in with Spotify</button></div>
+</form>
+</section>
+<p class="small">Everything stays on this PC. This page is served only to your own computer (127.0.0.1) while ViceTunes is running, and your login is stored encrypted for your Windows user. You can close this tab when you are done.</p>

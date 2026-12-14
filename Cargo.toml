@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = ["crates/vphone-proto", "crates/app", "crates/webhost", "crates/installer", "tools/phone-viewer", "tools/shim-testbed", "tools/third-party"]
+exclude = ["crates/sidecar"]
+
+[workspace.package]
+version = "0.9.0"
+edition = "2021"
+license = "LicenseRef-ViceTunes-1.0"
+rust-version = "1.95"
+publish = false
+
+[workspace.dependencies]
+log = "0.4"
+env_logger = { version = "0.11", default-features = false }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+vphone-proto = { path = "crates/vphone-proto" }
+
+[workspace.dependencies.windows]
+version = "0.101"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+lto = "thin"
+codegen-units = 4

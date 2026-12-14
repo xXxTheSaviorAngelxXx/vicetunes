@@ -1,0 +1,1646 @@
+// ViceTunes phone UI (512 x 1024). Visual spec: design/*.dc.html. All state is pushed in from Rust
+// through the `S` global; focus is a single integer (`S.focus`) that Rust owns (see ui/nav.rs, the
+// numbering is checked by a unit test). Nothing here animates: the software renderer runs on the CPU.
+import "../../../assets/fonts/Inter-Regular.ttf";
+import "../../../assets/fonts/Inter-SemiBold.ttf";
+import "../../../assets/fonts/SpaceGrotesk-Bold.ttf";
+import { AboutSlint } from "std-widgets.slint";
+
+export struct Row {
+    id: int,
+    y: length,
+    h: length,
+    kind: int,
+    num: string,
+    title: string,
+    sub: string,
+    extra: string,
+    c1: color,
+    c2: color,
+    circle: bool,
+    icon: int,
+    active: bool,
+    cover: image,
+    has-cover: bool,
+}
+
+export struct Hint {
+    glyph: string,
+    round: bool,
+    text: string,
+}
+
+export struct Key {
+    id: int,
+    x: length,
+    y: length,
+    w: length,
+    label: string,
+    kind: int,
+}
+
+export global T {
+    out property <color> base: #0B0B12;
+    out property <color> surface: #1E1A33;
+    out property <color> surface-dim: #16142A;
+    out property <color> text: #F5F3FF;
+    out property <color> sec: #B9B5D6;
+    out property <color> pink: #FF4FA3;
+    out property <color> cyan: #2EE6F2;
+    out property <color> track: #2C2745;
+    out property <color> chip-line: #3A3458;
+    out property <color> placeholder: #757575;
+}
+
+// Focus codes: keep in sync with ui/nav.rs `FocusId::code` (unit test `slint_codes_match`).
+export global F {
+    out property <int> search-box: 26;
+    out property <int> chip: 10;
+    out property <int> volume: 17;
+    out property <int> shuffle: 11;
+    out property <int> prev: 12;
+    out property <int> play: 13;
+    out property <int> next: 14;
+    out property <int> repeat: 15;
+    out property <int> upnext: 16;
+    out property <int> back: 20;
+    out property <int> clear-all: 21;
+    out property <int> mini-play: 22;
+    out property <int> play-here: 23;
+    out property <int> about: 24;
+    out property <int> open-page: 25;
+    out property <int> filter0: 30;
+    out property <int> row0: 1000;
+    out property <int> action0: 2000;
+    out property <int> key0: 3000;
+}
+
+export global S {
+    // navigation
+    in property <int> screen;      // 0 playing, 1 queue, 2 search, 3 library, 4 detail, 5 devices, 6 about
+    in property <int> tab;
+    in property <int> tab-count: 4;
+    // true: the player has no device list (web mode); the Devices screen is a plain "this phone" page
+    in property <bool> devices-simple;
+    in property <int> focus: -1;
+    in property <[Hint]> hints;
+    in property <length> hint-gap: 22px;
+    // mini player
+    in property <bool> mini-visible;
+    in property <string> mini-title;
+    in property <string> mini-device;
+    in property <color> mini-c1: #7A1E6A;
+    in property <color> mini-c2: #FF4FA3;
+    in property <image> mini-cover;
+    in property <bool> mini-has-cover;
+    // now playing
+    in property <image> art;
+    in property <image> art-glow;
+    in property <string> title;
+    in property <string> artist;
+    in property <float> progress;
+    in property <string> pos-text: "0:00";
+    in property <string> dur-text: "0:00";
+    in property <bool> playing;
+    in property <int> volume;
+    in property <bool> shuffle;
+    in property <int> repeat;      // 0 off, 1 all, 2 one
+    in property <string> device-name: "This phone";
+    in property <bool> has-next;
+    in property <string> next-title;
+    in property <string> next-sub;
+    in property <color> next-c1: #0E5E73;
+    in property <color> next-c2: #2EE6F2;
+    in property <image> next-cover;
+    in property <bool> next-has-cover;
+    // banner: login, network and player problems (draws only, never takes focus or clicks)
+    in property <bool> banner-visible;
+    in property <string> banner-title;
+    in property <string> banner-detail;
+    in property <bool> banner-problem: true;
+    // short toast (volume pill when toast-value >= 0, else a text pill)
+    in property <bool> toast-visible;
+    in property <string> toast-text;
+    in property <float> toast-value;
+    // generic list screens
+    in property <string> head-title;
+    in property <string> head-sub;
+    in property <string> head-sub-b;     // bold part after head-sub ("Playing from" + "Night Drive")
+    in property <[Row]> rows;
+    in property <[Row]> recents;
+    in property <[Row]> chips;
+    in property <string> empty-text;
+    in property <length> list-y;
+    in property <length> list-h;
+    in property <length> scroll;
+    in property <length> content-h;
+    // search
+    in property <string> query;
+    in property <bool> results-mode;
+    in property <[Key]> keys;
+    in property <length> osk-y;
+    in property <length> recent-rows-y: 0px;
+    // devices
+    in property <string> dev-name;
+    in property <string> dev-sub;
+    in property <int> dev-icon;
+    in property <bool> dev-remote;
+    // about
+    in property <string> about-version;
+
+    callback hover(int);
+    callback activate(int);
+    callback seek-commit(float);
+    callback seek-preview(float);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Primitives
+// ---------------------------------------------------------------------------------------------
+
+component Icon inherits Path {
+    in property <string> d;
+    in property <length> size: 24px;
+    in property <float> sw: 2;
+    in property <color> ink: T.sec;
+    in property <bool> filled;
+    commands: d;
+    width: size;
+    height: size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: filled ? transparent : ink;
+    stroke-width: filled ? 0px : sw * size / 24;
+    fill: filled ? ink : transparent;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+// One 4 px cyan focus ring, drawn outside its parent like CSS `outline` with an offset.
+component Ring inherits Rectangle {
+    in property <bool> on;
+    in property <length> radius: 14px;
+    in property <length> off: 2px;
+    background: transparent;
+    if on: Rectangle {
+        x: -(off + 4px);
+        y: -(off + 4px);
+        width: root.width + 2 * (off + 4px);
+        height: root.height + 2 * (off + 4px);
+        background: transparent;
+        border-width: 4px;
+        border-color: T.cyan;
+        border-radius: radius + off + 4px;
+    }
+}
+
+component Cov inherits Rectangle {
+    in property <color> c1;
+    in property <color> c2;
+    in property <angle> ang: 135deg;
+    in property <length> r: 8px;
+    in property <bool> circle;
+    // the real cover, once downloaded; the gradient shows until then and when it fails
+    in property <image> img;
+    in property <bool> has-img;
+    border-radius: circle ? self.width / 2 : r;
+    background: @linear-gradient(ang, c1 0%, c2 100%);
+    clip: has-img;
+    if has-img: Image {
+        width: parent.width;
+        height: parent.height;
+        source: img;
+    }
+}
+
+// A touch / hover target for a focusable thing.
+component Hit inherits TouchArea {
+    in property <int> code;
+    changed has-hover => {
+        if (self.has-hover) {
+            S.hover(code);
+        }
+    }
+    changed pressed => {
+        if (self.pressed) {
+            S.hover(code);
+        }
+    }
+    clicked => {
+        S.activate(code);
+    }
+}
+
+component Section inherits Text {
+    color: T.sec;
+    font-size: 18px;
+    font-family: "Inter SemiBold";
+    font-weight: 600;
+    letter-spacing: 1px;
+    vertical-alignment: center;
+}
+
+// The part of a list that scrolls. `S.scroll` is owned by Rust (it knows the row geometry).
+component Viewport inherits Rectangle {
+    x: 0px;
+    y: S.list-y;
+    width: 512px;
+    height: S.list-h;
+    clip: true;
+    Rectangle {
+        x: 0px;
+        y: -S.scroll;
+        width: parent.width;
+        height: S.content-h;
+        @children
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Chrome: hint bar, tab bar, mini player
+// ---------------------------------------------------------------------------------------------
+
+component HintBar inherits Rectangle {
+    x: 0px;
+    y: 880px;
+    width: 512px;
+    height: 30px;
+    HorizontalLayout {
+        alignment: center;
+        spacing: S.hint-gap;
+        for h in S.hints: HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                width: h.round ? 30px : pill.preferred-width + 20px;
+                height: 30px;
+                border-width: 2px;
+                border-color: T.sec;
+                border-radius: h.round ? 15px : 8px;
+                pill := Text {
+                    text: h.glyph;
+                    color: T.text;
+                    font-size: 16px;
+                    font-family: "Inter SemiBold";
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    width: parent.width;
+                    height: parent.height;
+                }
+            }
+            Text {
+                text: h.text;
+                color: T.sec;
+                font-size: 20px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component TabBar inherits Rectangle {
+    x: 0px;
+    y: 928px;
+    width: 512px;
+    height: 96px;
+    background: T.base;
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: T.track;
+    }
+    for name[i] in ["Playing", "Search", "Library", "Devices"]: Rectangle {
+        visible: i < S.tab-count;
+        x: i * (512px / S.tab-count);
+        width: 512px / S.tab-count;
+        height: 96px;
+        property <bool> active: S.tab == i;
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            Rectangle {
+                height: 30px;
+                Icon {
+                    x: (parent.width - 30px) / 2;
+                    size: 30px;
+                    ink: active ? T.pink : T.sec;
+                    d: i == 0 ? "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"
+                        : i == 1 ? "M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20 20l-4-4"
+                        : i == 2 ? "M4 4v16M9 4v16M14 4l6 16"
+                        : "M5 5h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM18 8h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z";
+                }
+            }
+            Text {
+                text: name;
+                color: active ? T.pink : T.sec;
+                font-size: 20px;
+                font-family: ((active)) ? "Inter SemiBold" : "Inter";
+                font-weight: ((active)) ? 600 : 400;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+component MiniPlayer inherits Rectangle {
+    x: 32px;
+    y: 777px;
+    width: 448px;
+    height: 88px;
+    visible: S.mini-visible;
+    border-radius: 18px;
+    background: T.surface;
+    Cov {
+        x: 14px;
+        y: 14px;
+        width: 60px;
+        height: 60px;
+        r: 10px;
+        ang: 160deg;
+        c1: S.mini-c1;
+        c2: S.mini-c2;
+        img: S.mini-cover;
+        has-img: S.mini-has-cover;
+    }
+    VerticalLayout {
+        x: 88px;
+        y: 0px;
+        width: 448px - 88px - 14px - 12px - btn.width;
+        height: 88px;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: S.mini-title;
+            color: T.text;
+            font-size: 22px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            text: S.mini-device;
+            color: T.cyan;
+            font-size: 19px;
+            overflow: elide;
+        }
+    }
+    btn := Rectangle {
+        x: parent.width - 14px - self.width;
+        y: 18px;
+        width: bt.preferred-width + 36px;
+        height: 52px;
+        border-radius: 26px;
+        background: T.text;
+        bt := Text {
+            text: "Play here";
+            color: T.base;
+            font-size: 20px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            width: parent.width;
+            height: parent.height;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Ring {
+            on: S.focus == F.mini-play;
+            radius: 26px;
+        }
+        Hit {
+            code: F.mini-play;
+        }
+    }
+}
+
+component Chrome inherits Rectangle {
+    HintBar { }
+    MiniPlayer { }
+    TabBar { }
+}
+
+component BackButton inherits Rectangle {
+    x: 32px;
+    y: 28px;
+    width: 52px;
+    height: 52px;
+    border-radius: 26px;
+    background: T.surface;
+    Icon {
+        x: 13px;
+        y: 13px;
+        size: 26px;
+        ink: T.text;
+        sw: 2.2;
+        d: "M15 5l-7 7 7 7";
+    }
+    Ring {
+        on: S.focus == F.back;
+        radius: 26px;
+    }
+    Hit {
+        code: F.back;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Now Playing
+// ---------------------------------------------------------------------------------------------
+
+component TransportButton inherits Rectangle {
+    in property <int> code;
+    in property <length> d;
+    in property <string> path;
+    in property <length> icon-size;
+    in property <color> ink: T.text;
+    in property <bool> filled;
+    in property <bool> big;
+    width: d;
+    height: d;
+    border-radius: d / 2;
+    background: big ? T.text : transparent;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: icon-size;
+        d: path;
+        ink: big ? T.base : parent.ink;
+        filled: parent.filled;
+    }
+    Ring {
+        on: S.focus == code;
+        radius: d / 2;
+        off: big ? 6px : 2px;
+    }
+    Hit {
+        code: code;
+    }
+}
+
+component PlayingScreen inherits Rectangle {
+    // header
+    HorizontalLayout {
+        x: 32px;
+        y: 28px;
+        height: 56px;
+        width: 200px;
+        alignment: start;
+        spacing: 0px;
+        Text {
+            text: "Vice";
+            color: T.text;
+            font-family: "Space Grotesk";
+            font-weight: 700;
+            font-size: 32px;
+            letter-spacing: -0.5px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: "Tunes";
+            color: T.pink;
+            font-family: "Space Grotesk";
+            font-weight: 700;
+            font-size: 32px;
+            letter-spacing: -0.5px;
+            vertical-alignment: center;
+        }
+    }
+    chip := Rectangle {
+        x: 512px - 32px - self.width;
+        y: 32px;
+        width: chipl.preferred-width;
+        height: 48px;
+        border-radius: 24px;
+        background: T.surface;
+        chipl := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 8px;
+            alignment: center;
+            Rectangle {
+                width: 24px;
+                Icon {
+                    y: (parent.height - 24px) / 2;
+                    size: 24px;
+                    ink: T.cyan;
+                    d: "M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2";
+                }
+            }
+            Text {
+                text: S.device-name;
+                color: T.text;
+                font-size: 22px;
+                vertical-alignment: center;
+            }
+        }
+        Ring {
+            on: S.focus == F.chip;
+            radius: 24px;
+        }
+        Hit {
+            code: F.chip;
+        }
+    }
+    // art
+    Image {
+        x: (512px - 460px) / 2;
+        y: 108px - 60px + 24px;
+        width: 460px;
+        height: 460px;
+        source: S.art-glow;
+    }
+    Image {
+        x: 114px;
+        y: 104px;
+        width: 284px;
+        height: 284px;
+        source: S.art;
+    }
+    Rectangle {
+        x: 68px;
+        y: 404px;
+        width: 376px;
+        height: 48px;
+        background: T.surface;
+        border-radius: 24px;
+        Icon {
+            x: 16px;
+            y: 11px;
+            size: 26px;
+            ink: T.text;
+            d: "M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14";
+        }
+        Rectangle {
+            x: 56px;
+            y: 21px;
+            width: 228px;
+            height: 6px;
+            border-radius: 3px;
+            background: T.track;
+            Rectangle {
+                x: 0px;
+                width: parent.width * S.volume / 100;
+                height: parent.height;
+                border-radius: 3px;
+                background: T.pink;
+            }
+        }
+        Text {
+            x: 292px;
+            width: 68px;
+            height: parent.height;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            font-size: 21px;
+            color: T.text;
+            text: S.volume + "%";
+        }
+        Ring { on: S.focus == F.volume; radius: 24px; }
+    }
+    // title block
+    Text {
+        x: 32px;
+        y: 470px;
+        width: 448px;
+        height: 48px;
+        text: S.title;
+        color: T.text;
+        font-family: "Space Grotesk";
+        font-weight: 700;
+        font-size: 40px;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    Text {
+        x: 32px;
+        y: 524px;
+        width: 448px;
+        height: 36px;
+        text: S.artist;
+        color: T.sec;
+        font-size: 28px;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    // progress
+    property <bool> dragging: seek.pressed;
+    property <float> drag-frac: Math.clamp(seek.mouse-x / seek.width, 0, 1);
+    property <float> frac: dragging ? drag-frac : S.progress;
+    Rectangle {
+        x: 32px;
+        y: 586px;
+        width: 448px;
+        height: 8px;
+        border-radius: 4px;
+        background: T.track;
+        clip: true;
+        Rectangle {
+            x: 0px;
+            width: parent.width * frac;
+            height: 8px;
+            border-radius: 4px;
+            background: @linear-gradient(90deg, T.pink 0%, T.cyan 100%);
+        }
+    }
+    seek := TouchArea {
+        x: 32px;
+        y: 570px;
+        width: 448px;
+        height: 40px;
+        changed pressed => {
+            if (!self.pressed) {
+                S.seek-commit(drag-frac);
+            }
+        }
+    }
+    Text {
+        x: 32px;
+        y: 604px;
+        height: 27px;
+        text: S.pos-text;
+        color: T.sec;
+        font-size: 22px;
+        vertical-alignment: center;
+    }
+    Text {
+        x: 480px - 200px;
+        y: 604px;
+        width: 200px;
+        height: 27px;
+        text: S.dur-text;
+        color: T.sec;
+        font-size: 22px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+    // transport (centres at 72, 152, 256, 360, 440; vertical centre 711)
+    TransportButton {
+        x: 72px - 32px;
+        y: 711px - 32px;
+        code: F.shuffle;
+        d: 64px;
+        icon-size: 32px;
+        ink: S.shuffle ? T.pink : T.sec;
+        path: "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5";
+    }
+    TransportButton {
+        x: 152px - 40px;
+        y: 711px - 40px;
+        code: F.prev;
+        d: 80px;
+        icon-size: 44px;
+        filled: true;
+        path: "M6 5h2v14H6zM20 5v14L9 12z";
+    }
+    TransportButton {
+        x: 256px - 58px;
+        y: 711px - 58px;
+        code: F.play;
+        d: 116px;
+        icon-size: 50px;
+        filled: true;
+        big: true;
+        path: S.playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z";
+    }
+    TransportButton {
+        x: 360px - 40px;
+        y: 711px - 40px;
+        code: F.next;
+        d: 80px;
+        icon-size: 44px;
+        filled: true;
+        path: "M16 5h2v14h-2zM4 5v14l11-7z";
+    }
+    TransportButton {
+        x: 440px - 32px;
+        y: 711px - 32px;
+        code: F.repeat;
+        d: 64px;
+        icon-size: 32px;
+        ink: S.repeat > 0 ? T.pink : T.sec;
+        path: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3";
+    }
+    // up next strip
+    Rectangle {
+        x: 32px;
+        y: 791px;
+        width: 448px;
+        height: 68px;
+        border-radius: 16px;
+        background: T.surface;
+        visible: S.has-next;
+        Cov {
+            x: 16px;
+            y: 12px;
+            width: 44px;
+            height: 44px;
+            r: 8px;
+            c1: S.next-c1;
+            c2: S.next-c2;
+            img: S.next-cover;
+            has-img: S.next-has-cover;
+        }
+        VerticalLayout {
+            x: 74px;
+            width: 448px - 74px - 16px - 28px - 14px;
+            height: 68px;
+            alignment: center;
+            Text {
+                text: "UP NEXT";
+                color: T.sec;
+                font-size: 16px;
+                font-family: "Inter SemiBold";
+                font-weight: 600;
+                letter-spacing: 1px;
+            }
+            Text {
+                text: S.next-title;
+                color: T.text;
+                font-size: 22px;
+                font-family: "Inter SemiBold";
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+        Icon {
+            x: 448px - 16px - 28px;
+            y: 20px;
+            size: 28px;
+            d: "M4 6h16M4 12h10M4 18h7M17 15l3 3-3 3";
+        }
+        Ring {
+            on: S.focus == F.upnext;
+            radius: 16px;
+        }
+        Hit {
+            code: F.upnext;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Queue and collection detail (same list look)
+// ---------------------------------------------------------------------------------------------
+
+component TrackRow inherits Rectangle {
+    in property <Row> r;
+    property <bool> on: S.focus == r.id;
+    x: 32px;
+    y: r.y;
+    width: 448px;
+    height: r.h;
+    border-radius: 14px;
+    background: on ? T.surface : transparent;
+    Text {
+        x: 12px;
+        width: 28px;
+        height: parent.height;
+        text: r.num;
+        color: on ? T.cyan : T.sec;
+        font-size: 20px;
+        font-family: ((on)) ? "Inter SemiBold" : "Inter";
+        font-weight: ((on)) ? 600 : 400;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+    Cov {
+        x: 12px + 28px + 16px;
+        y: (parent.height - 56px) / 2;
+        width: 56px;
+        height: 56px;
+        r: 8px;
+        c1: r.c1;
+        c2: r.c2;
+        img: r.cover;
+        has-img: r.has-cover;
+    }
+    VerticalLayout {
+        x: 12px + 28px + 16px + 56px + 16px;
+        width: 448px - (12px + 28px + 16px + 56px + 16px) - 12px - (on ? 96px : 0px);
+        height: parent.height;
+        alignment: center;
+        Text {
+            text: r.title;
+            color: T.text;
+            font-size: 24px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            text: r.sub;
+            color: T.sec;
+            font-size: 19px;
+            overflow: elide;
+        }
+    }
+    Text {
+        visible: on && r.extra != "";
+        x: parent.width - 12px - 90px;
+        width: 90px;
+        height: parent.height;
+        text: r.extra;
+        color: T.pink;
+        font-size: 18px;
+        font-family: "Inter SemiBold";
+        font-weight: 600;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+    Ring {
+        on: on;
+        radius: 14px;
+    }
+    Hit {
+        code: r.id;
+    }
+}
+
+component ListHead inherits Rectangle {
+    BackButton { }
+    Text {
+        x: 32px + 52px + 12px;
+        y: 28px;
+        width: 448px - 64px;
+        height: 48px;
+        text: S.head-title;
+        color: T.text;
+        font-family: "Space Grotesk";
+        font-weight: 700;
+        font-size: 40px;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    Text {
+        x: 32px + 52px + 12px;
+        y: 76px;
+        height: 24px;
+        text: S.head-sub;
+        color: T.sec;
+        font-size: 20px;
+        vertical-alignment: center;
+    }
+    Text {
+        x: 32px + 52px + 12px + sub.preferred-width + 6px;
+        y: 76px;
+        width: 448px - 64px - sub.preferred-width - 6px;
+        height: 24px;
+        text: S.head-sub-b;
+        color: T.text;
+        font-size: 20px;
+        font-family: "Inter SemiBold";
+        font-weight: 600;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    sub := Text {
+        visible: false;
+        text: S.head-sub;
+        font-size: 20px;
+    }
+}
+
+component ListScreen inherits Rectangle {
+    ListHead { }
+    Viewport {
+        for r in S.rows: Rectangle {
+            if r.kind == 0: Section {
+                x: 32px;
+                y: r.y;
+                height: r.h;
+                text: r.title;
+            }
+            if r.kind == 1: TrackRow {
+                r: r;
+            }
+        }
+        if S.rows.length == 0: Text {
+            x: 32px;
+            y: 24px;
+            width: 448px;
+            text: S.empty-text;
+            color: T.sec;
+            font-size: 22px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Library and search results (96 px rows)
+// ---------------------------------------------------------------------------------------------
+
+component BigRow inherits Rectangle {
+    in property <Row> r;
+    property <bool> on: S.focus == r.id;
+    x: 32px;
+    y: r.y;
+    width: 448px;
+    height: r.h;
+    border-radius: 16px;
+    background: on ? T.surface : transparent;
+    Cov {
+        x: 12px;
+        y: (parent.height - 72px) / 2;
+        width: 72px;
+        height: 72px;
+        r: 10px;
+        circle: r.circle;
+        c1: r.c1;
+        c2: r.c2;
+        img: r.cover;
+        has-img: r.has-cover;
+    }
+    VerticalLayout {
+        x: 12px + 72px + 18px;
+        width: 448px - (12px + 72px + 18px) - 12px;
+        height: parent.height;
+        alignment: center;
+        spacing: 4px;
+        Text {
+            text: r.title;
+            color: T.text;
+            font-size: 28px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            text: r.sub;
+            color: T.sec;
+            font-size: 21px;
+            overflow: elide;
+        }
+    }
+    Ring {
+        on: on;
+        radius: 16px;
+    }
+    Hit {
+        code: r.id;
+    }
+}
+
+component LibraryScreen inherits Rectangle {
+    Text {
+        x: 32px;
+        y: 28px;
+        height: 56px;
+        text: "Library";
+        color: T.text;
+        font-family: "Space Grotesk";
+        font-weight: 700;
+        font-size: 44px;
+        vertical-alignment: center;
+    }
+    HorizontalLayout {
+      x: 32px;
+      y: 104px;
+      height: 52px;
+      width: 448px;
+      spacing: 12px;
+      alignment: start;
+      for c in S.chips: Rectangle {
+        width: chip-text.preferred-width + 44px;
+        height: 52px;
+        border-radius: 26px;
+        background: c.active ? T.text : transparent;
+        border-width: c.active ? 0px : 2px;
+        border-color: T.chip-line;
+        chip-text := Text {
+            width: parent.width;
+            height: parent.height;
+            text: c.title;
+            color: c.active ? T.base : T.text;
+            font-size: 22px;
+            font-family: ((c.active)) ? "Inter SemiBold" : "Inter";
+            font-weight: ((c.active)) ? 600 : 400;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Ring {
+            on: S.focus == c.id;
+            radius: 26px;
+        }
+        Hit {
+            code: c.id;
+        }
+      }
+    }
+    Viewport {
+        for r in S.rows: BigRow {
+            r: r;
+        }
+        if S.rows.length == 0: Text {
+            x: 32px;
+            y: 24px;
+            width: 448px;
+            text: S.empty-text;
+            color: T.sec;
+            font-size: 22px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------------------------
+
+component Osk inherits Rectangle {
+    x: 32px;
+    y: S.osk-y;
+    width: 448px;
+    height: 264px;
+    for k in S.keys: Rectangle {
+        property <bool> on: S.focus == k.id;
+        x: k.x;
+        y: k.y;
+        width: k.w;
+        height: 60px;
+        border-radius: 10px;
+        background: on ? T.text : k.kind == 1 ? T.pink : T.surface;
+        if k.kind == 3: Icon {
+            x: (parent.width - 26px) / 2;
+            y: (parent.height - 26px) / 2;
+            size: 26px;
+            ink: on ? T.base : T.text;
+            d: "M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM18 9l-6 6M12 9l6 6";
+        }
+        if k.kind != 3: Text {
+            width: parent.width;
+            height: parent.height;
+            text: k.label;
+            color: on || k.kind == 1 ? T.base : T.text;
+            font-size: k.kind == 0 ? 24px : 20px;
+            font-family: ((on || k.kind == 1)) ? "Inter SemiBold" : "Inter";
+            font-weight: ((on || k.kind == 1)) ? 600 : 400;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Ring {
+            on: on;
+            radius: 10px;
+        }
+        Hit {
+            code: k.id;
+        }
+    }
+}
+
+component SearchScreen inherits Rectangle {
+    // search box
+    Rectangle {
+        x: 32px;
+        y: 28px;
+        width: 448px;
+        height: 72px;
+        border-radius: 36px;
+        background: T.surface;
+        Icon {
+            x: 20px;
+            y: 21px;
+            size: 30px;
+            d: "M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20 20l-4-4";
+        }
+        Text {
+            x: 20px + 30px + 14px;
+            width: 448px - 64px - 20px;
+            height: parent.height;
+            text: S.query == "" ? "Songs, artists, playlists" : S.query;
+            color: S.query == "" ? T.placeholder : T.text;
+            font-size: 28px;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Ring { on: S.focus == F.search-box; radius: 36px; }
+        Hit { code: F.search-box; }
+    }
+    // recent searches (fixed header, scrolling rows) or top results
+    if !S.results-mode: Rectangle {
+        Text {
+            x: 32px;
+            y: 120px;
+            height: 44px;
+            text: "RECENT SEARCHES";
+            color: T.sec;
+            font-size: 20px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            letter-spacing: 1px;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            x: 480px - 14px - ca.preferred-width - 14px;
+            y: 120px;
+            width: ca.preferred-width + 28px;
+            height: 44px;
+            border-radius: 22px;
+            visible: S.recents.length > 0;
+            ca := Text {
+                x: 14px;
+                text: "Clear all";
+                color: T.cyan;
+                font-size: 20px;
+                font-family: "Inter SemiBold";
+                font-weight: 600;
+                vertical-alignment: center;
+                height: parent.height;
+            }
+            Ring {
+                on: S.focus == F.clear-all;
+                radius: 22px;
+            }
+            Hit {
+                code: F.clear-all;
+            }
+        }
+        Viewport {
+            for r in S.recents: Rectangle {
+                    property <bool> on: S.focus == r.id;
+                    property <bool> xon: S.focus == r.id + 1000;
+                    x: 32px;
+                    y: r.y;
+                    width: 448px;
+                    height: 72px;
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: 448px - 56px - 8px;
+                        height: 72px;
+                        border-radius: 14px;
+                        background: on ? T.surface : transparent;
+                        Icon {
+                            x: 14px;
+                            y: 23px;
+                            size: 26px;
+                            d: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 2";
+                        }
+                        Text {
+                            x: 14px + 26px + 16px;
+                            width: parent.width - (14px + 26px + 16px) - 14px;
+                            height: parent.height;
+                            text: r.title;
+                            color: T.text;
+                            font-size: 26px;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                        Ring {
+                            on: on;
+                            radius: 14px;
+                        }
+                        Hit {
+                            code: r.id;
+                        }
+                    }
+                    Rectangle {
+                        x: 448px - 56px;
+                        y: 8px;
+                        width: 56px;
+                        height: 56px;
+                        border-radius: 28px;
+                        Icon {
+                            x: 16px;
+                            y: 16px;
+                            size: 24px;
+                            d: "M6 6l12 12M18 6 6 18";
+                        }
+                        Ring {
+                            on: xon;
+                            radius: 28px;
+                        }
+                        Hit {
+                            code: r.id + 1000;
+                        }
+                    }
+                }
+        }
+    }
+    if S.results-mode: Rectangle {
+        Text {
+            x: 32px;
+            y: 120px;
+            height: 24px;
+            text: "TOP RESULTS";
+            color: T.sec;
+            font-size: 20px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            letter-spacing: 1px;
+            vertical-alignment: center;
+        }
+        Viewport {
+            for r in S.rows: BigRow {
+                r: r;
+            }
+            if S.rows.length == 0: Text {
+                x: 32px;
+                y: 8px + 10px;
+                width: 448px;
+                text: S.empty-text;
+                color: T.sec;
+                font-size: 22px;
+            }
+        }
+    }
+    if S.keys.length > 0: Osk { }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Devices
+// ---------------------------------------------------------------------------------------------
+
+component DeviceIcon inherits Rectangle {
+    in property <int> kind;   // 0 phone, 1 computer, 2 speaker, 3 headphones
+    in property <length> size: 40px;
+    in property <color> ink: T.sec;
+    in property <float> sw: 1.8;
+    width: size;
+    height: size;
+    Icon {
+        size: parent.size;
+        ink: parent.ink;
+        sw: parent.sw;
+        d: kind == 0 ? "M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"
+            : kind == 1 ? "M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 21h8M12 17v4"
+            : kind == 2 ? "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 14a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M11 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"
+            : "M3 14v-2a9 9 0 0 1 18 0v2M4 14h1a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM19 14h1a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z";
+    }
+}
+
+component DevicesScreen inherits Rectangle {
+    Text {
+        x: 32px;
+        y: 28px;
+        height: 56px;
+        text: S.devices-simple ? "Spotify" : "Devices";
+        color: T.text;
+        font-family: "Space Grotesk";
+        font-weight: 700;
+        font-size: 44px;
+        vertical-alignment: center;
+    }
+    // two fixed lines: Slint cannot set a line height (the design has 30 px)
+    Text {
+        x: 32px;
+        y: 90px;
+        width: 448px;
+        height: 30px;
+        text: S.devices-simple ? "Music plays through Spotify's web" : "Pick where your music plays.";
+        color: T.sec;
+        font-size: 22px;
+        vertical-alignment: center;
+    }
+    Text {
+        x: 32px;
+        y: 120px;
+        width: 448px;
+        height: 30px;
+        text: S.devices-simple ? "player on this PC." : "Choose this phone to play here.";
+        color: T.sec;
+        font-size: 22px;
+        vertical-alignment: center;
+    }
+    // playing now card (y 170 .. 383)
+    Rectangle {
+        x: 32px;
+        y: 170px;
+        width: 448px;
+        height: 213px;
+        border-radius: 20px;
+        background: @linear-gradient(135deg, #2A1036 0%, T.surface 100%);
+        Text {
+            x: 20px;
+            y: 20px;
+            height: 24px;
+            text: "PLAYING NOW";
+            color: T.cyan;
+            font-size: 20px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            letter-spacing: 1px;
+            vertical-alignment: center;
+        }
+        DeviceIcon {
+            x: 20px;
+            y: 56px + 8.5px;
+            size: 44px;
+            ink: T.text;
+            kind: S.dev-icon;
+        }
+        VerticalLayout {
+            x: 20px + 44px + 16px;
+            y: 56px;
+            width: 448px - 40px - 44px - 16px;
+            height: 61px;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: S.dev-name;
+                color: T.text;
+                font-size: 28px;
+                font-family: "Inter SemiBold";
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: S.dev-sub;
+                color: T.sec;
+                font-size: 21px;
+                overflow: elide;
+            }
+        }
+        Rectangle {
+            x: 20px;
+            y: 129px;
+            width: 408px;
+            height: 64px;
+            border-radius: 32px;
+            background: T.text;
+            visible: S.dev-remote;
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "Play here instead";
+                color: T.base;
+                font-size: 24px;
+                font-family: "Inter SemiBold";
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            Ring {
+                on: S.focus == F.play-here;
+                radius: 32px;
+                off: 4px;
+            }
+            Hit {
+                code: F.play-here;
+            }
+        }
+    }
+    Text {
+        x: 32px;
+        y: 403px + 8px;
+        height: 24px;
+        text: S.devices-simple ? "MORE" : "OTHER DEVICES";
+        color: T.sec;
+        font-size: 20px;
+        font-family: "Inter SemiBold";
+        font-weight: 600;
+        letter-spacing: 1px;
+        vertical-alignment: center;
+    }
+    Viewport {
+        for r in S.rows: Rectangle {
+            property <bool> on: S.focus == r.id;
+            x: 32px;
+            y: r.y;
+            width: 448px;
+            height: r.h;
+            if r.kind == 1: Rectangle {
+                border-radius: 16px;
+                background: on ? T.surface : r.active ? T.surface-dim : transparent;
+                DeviceIcon {
+                    x: 16px;
+                    y: (parent.height - 40px) / 2;
+                    kind: r.icon;
+                    ink: r.active ? T.pink : T.sec;
+                }
+                VerticalLayout {
+                    x: 16px + 40px + 18px;
+                    width: 448px - (16px + 40px + 18px) - 16px;
+                    height: parent.height;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: r.title;
+                        color: T.text;
+                        font-size: 26px;
+                        font-family: "Inter SemiBold";
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: r.sub;
+                        color: T.sec;
+                        font-size: 20px;
+                        overflow: elide;
+                    }
+                }
+                Ring {
+                    on: on;
+                    radius: 16px;
+                }
+                Hit {
+                    code: r.id;
+                }
+            }
+            if r.kind == 2: Rectangle {
+                border-radius: 16px;
+                background: on ? T.surface : transparent;
+                Icon {
+                    x: 16px;
+                    y: (parent.height - 28px) / 2;
+                    size: 28px;
+                    d: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0 -18M12 11v6M12 7.5v.5";
+                }
+                Text {
+                    x: 16px + 28px + 18px;
+                    height: parent.height;
+                    text: r.title;
+                    color: T.sec;
+                    font-size: 22px;
+                    vertical-alignment: center;
+                }
+                Ring {
+                    on: on;
+                    radius: 16px;
+                }
+                Hit {
+                    code: r.id;
+                }
+            }
+        }
+        if S.rows.length == 0: Text {
+            x: 32px;
+            y: 8px;
+            width: 448px;
+            text: S.empty-text;
+            color: T.sec;
+            font-size: 22px;
+        }
+    }
+}
+
+component AboutScreen inherits Rectangle {
+    BackButton { }
+    Text {
+        x: 32px + 52px + 12px;
+        y: 28px;
+        height: 52px;
+        text: "About";
+        color: T.text;
+        font-family: "Space Grotesk";
+        font-weight: 700;
+        font-size: 40px;
+        vertical-alignment: center;
+    }
+    Text {
+        x: 32px;
+        y: 120px;
+        width: 448px;
+        text: "ViceTunes " + S.about-version + "\nSpotify on the GTA VI phone. Not affiliated with Spotify, Rockstar Games or Take-Two.\n\nCode: ViceTunes License (free, with credit).\nFonts: Inter and Space Grotesk, SIL Open Font License 1.1.\nUser interface: Slint, used under the Slint Royalty-free Desktop, Mobile, and Web Applications License 2.0.";
+        color: T.sec;
+        font-size: 20px;
+        wrap: word-wrap;
+    }
+    Rectangle {
+        x: 32px;
+        y: 470px;
+        width: 448px;
+        height: 100px;
+        border-radius: 16px;
+        background: #FFFFFF;
+        AboutSlint { }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Banner: the strip above the hint bar for problems the player has to see (not logged in, offline,
+// the player cannot play, ...). It only draws: no focus cell, no click target.
+// ---------------------------------------------------------------------------------------------
+
+component Banner inherits Rectangle {
+    x: 32px;
+    y: 800px;
+    width: 448px;
+    height: 64px;
+    border-radius: 18px;
+    background: T.surface;
+    border-width: 2px;
+    border-color: S.banner-problem ? T.pink : T.cyan;
+    Icon {
+        x: 16px;
+        y: 17px;
+        size: 28px;
+        ink: S.banner-problem ? T.pink : T.cyan;
+        d: S.banner-problem ? "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01" : "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0 -18M12 11v6M12 7.5v.5";
+    }
+    VerticalLayout {
+        x: 58px;
+        width: 448px - 58px - 14px;
+        height: 60px;
+        y: 0px;
+        alignment: center;
+        spacing: 0px;
+        Text {
+            text: S.banner-title;
+            color: T.text;
+            font-size: 22px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            text: S.banner-detail;
+            color: T.sec;
+            font-size: 19px;
+            overflow: elide;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Window
+// ---------------------------------------------------------------------------------------------
+
+export component PhoneWindow inherits Window {
+    width: 512px;
+    height: 1024px;
+    default-font-family: "Inter";
+    background: T.base;
+
+    // Glyphs are embedded at build time, and only for characters that appear in this file. Titles
+    // come from Spotify, so the whole of the alphabets we support is listed here (never shown):
+    // Latin-1 and Latin Extended-A (U+00A0-U+017F: Turkish, Polish, Czech, Hungarian, Nordic,
+    // Baltic, Romanian ...), Romanian comma-below letters, Greek, Cyrillic and common punctuation.
+    // `ui::text::EMBEDDED` must list exactly these; a test keeps the two in step. Everything else
+    // (CJK, Arabic, Hebrew, emoji ...) is shown as ? by `ui::text::clean`.
+    Text {
+        visible: false;
+        text: " ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĲĳĴĵĶķĸĹĺĻļĽľĿŀŁłŃńŅņŇňŉŊŋŌōŎŏŐőŒœŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽžſȘșȚțΆΈΉΊΌΎΏΐΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡ΢ΣΤΥΦΧΨΩΪΫάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋόύώЀЁЂЃЄЅІЇЈЉЊЋЌЍЎЏАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяѐёђѓєѕіїјљњћќѝўџҐґ‐‑‒–—―‘’‚“”„†‡•…‰′″‹›€₺₽№™←→×÷";
+        font-size: 24px;
+    }
+    Text {
+        visible: false;
+        text: " ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĲĳĴĵĶķĸĹĺĻļĽľĿŀŁłŃńŅņŇňŉŊŋŌōŎŏŐőŒœŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽžſȘșȚțΆΈΉΊΌΎΏΐΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡ΢ΣΤΥΦΧΨΩΪΫάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋόύώЀЁЂЃЄЅІЇЈЉЊЋЌЍЎЏАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяѐёђѓєѕіїјљњћќѝўџҐґ‐‑‒–—―‘’‚“”„†‡•…‰′″‹›€₺₽№™←→×÷";
+        font-size: 22px;
+        font-family: "Inter SemiBold";
+        font-weight: 600;
+    }
+
+    // Now Playing has a night-sky gradient behind it (design/Main.dc.html).
+    if S.screen == 0: Rectangle {
+        background: @linear-gradient(180deg, #2A1036 0%, T.base 55%);
+    }
+    if S.screen == 0: PlayingScreen { }
+    if S.screen == 1 || S.screen == 4: ListScreen { }
+    if S.screen == 2: SearchScreen { }
+    if S.screen == 3: LibraryScreen { }
+    if S.screen == 5: DevicesScreen { }
+    if S.screen == 6: AboutScreen { }
+    if S.screen != 6: Chrome { }
+    if S.screen == 6: Rectangle {
+        TabBar { }
+        HintBar { }
+    }
+
+    if S.banner-visible: Banner { }
+
+    // transient pill: the volume bar (toast-value >= 0) or a line of text
+    if S.toast-visible: Rectangle {
+        property <bool> bar: S.toast-value >= 0;
+        width: bar ? 280px : min(448px, measure.preferred-width + 48px);
+        x: (512px - self.width) / 2;
+        y: 120px;
+        height: 56px;
+        border-radius: 28px;
+        background: T.surface;
+        border-width: 2px;
+        border-color: T.chip-line;
+        measure := Text {
+            visible: false;
+            text: S.toast-text;
+            font-size: 22px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+        }
+        Text {
+            x: 20px;
+            width: bar ? 100px : parent.width - 40px;
+            height: parent.height;
+            text: S.toast-text;
+            color: T.text;
+            font-size: 22px;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            overflow: elide;
+            horizontal-alignment: bar ? left : center;
+            vertical-alignment: center;
+        }
+        if bar: Rectangle {
+            x: 120px;
+            y: 24px;
+            width: 140px;
+            height: 8px;
+            border-radius: 4px;
+            background: T.track;
+            Rectangle {
+                width: parent.width * S.toast-value;
+                border-radius: 4px;
+                background: T.cyan;
+            }
+        }
+    }
+}

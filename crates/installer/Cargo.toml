@@ -1,0 +1,48 @@
+[package]
+name = "vicetunes-installer"
+description = "Install-ViceTunes.exe: installs, upgrades, repairs and removes ViceTunes, and checks the setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "vicetunes_installer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "Install-ViceTunes"
+path = "src/main.rs"
+
+# The same installer as a console program: shells wait for it and take its exit code.
+[[bin]]
+name = "Install-ViceTunes-Console"
+path = "src/bin/console.rs"
+
+[dependencies]
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-path", "backend-winit", "unstable-winit-030"] }
+png = "0.18"
+vphone-proto.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+memchr = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Registry",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[dev-dependencies]
+tempfile = "3"

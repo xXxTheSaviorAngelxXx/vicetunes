@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ViceTunes fake player</title>
+<!--
+  A stand-in for Spotify's web player with the same test ids as the real page, for tests that must
+  not touch a real account (ads, a broken page, a logged-out page). Query switches:
+    ?ad=1       an advertisement is playing: "Advertisement", next is disabled
+    ?broken=1   the player bar is missing (a page that changed)
+    ?out=1      shows a "Log in" button instead of the user menu
+  It plays nothing: the clock runs while "playing".
+-->
+<style>
+  body { background: #121212; color: #eee; font: 16px sans-serif; margin: 0; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; height: 90px; background: #181818; padding: 10px; }
+  button { margin: 2px; }
+  [aria-disabled=true] { opacity: .4; }
+</style>
+<main><h1>Fake player</h1><p id="info"></p></main>
+<header id="hdr"></header>
+<footer data-testid="now-playing-bar" id="bar"></footer>
+<script>
+  const q = new URLSearchParams(location.search);
+  const ad = q.has('ad'), broken = q.has('broken'), out = q.has('out');
+  document.getElementById('hdr').innerHTML = out
+    ? '<button data-testid="login-button">Log in</button>'
+    : '<a data-testid="user-widget-link" href="#">me</a>';
+  let playing = false, pos = 18000;
+  // ?remote=Name: another device has the playback, so the page shows the strip "Playing on <name>"
+  const remote = q.get('remote');
+  const dur = 147190;
+  const meta = ad ? { title: 'Advertisement', artist: 'Spotify', album: '' }
+                  : { title: 'Test Song', artist: 'Test Artist', album: 'Test Album' };
+  navigator.mediaSession.metadata = new MediaMetadata({ ...meta,
+    artwork: [{ src: 'https://i.scdn.co/image/ab67616d0000b273fake', sizes: '300x300' }] });
+  const bar = document.getElementById('bar');
+  if (!broken) {
+    bar.innerHTML = `
+      <div data-testid="now-playing-widget-v2" aria-label="Now playing: ${meta.title}"><a id="context-item-link" href="/album/x">${meta.title}</a></div>
+      <div data-testid="general-controls">
+        <button aria-label="Enable Shuffle" id="shuffle">S</button>
+        <button data-testid="control-button-skip-back" aria-label="Previous">|&lt;</button>
+        <button data-testid="control-button-playpause" aria-label="Play" id="pp">Play</button>
+        <button data-testid="control-button-skip-forward" aria-label="Next" ${ad ? 'aria-disabled="true" disabled' : ''}>&gt;|</button>
+        <button data-testid="control-button-repeat" role="checkbox" aria-checked="false" aria-label="Enable repeat" id="rp">R</button>
+      </div>
+      <span data-testid="playback-position" id="pos">0:18</span>
+      <div data-testid="playback-progressbar"><input type="range" min="0" max="${dur}" step="5000" value="${pos}" id="seek" ${ad ? 'disabled' : ''}></div>
+      <span data-testid="playback-duration">2:27</span>
+      <div data-testid="volume-bar"><input type="range" min="0" max="1" step="0.1" value="1" id="vol"></div>
+      <button data-testid="control-button-queue" aria-pressed="false">Queue</button>
+      <button aria-describedby="connect-message-nudge" aria-label="Connect to a device">Connect</button>
+      ${remote ? `<div><svg viewBox="0 0 16 16"></svg><button data-encore-id="textLink"><span data-encore-id="text" aria-live="polite">Playing on ${remote}</span></button></div>` : ''}`;
+    const pp = document.getElementById('pp');
+    pp.onclick = () => { playing = !playing; pp.textContent = playing ? 'Pause' : 'Play'; pp.setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
+    document.getElementById('seek').oninput = (e) => { pos = +e.target.value; };
+    document.getElementById('rp').onclick = (e) => { const m = e.target.getAttribute('aria-checked'); e.target.setAttribute('aria-checked', m === 'false' ? 'true' : m === 'true' ? 'mixed' : 'false'); };
+    const fmt = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+    setInterval(() => { if (playing) pos = Math.min(dur, pos + 1000); document.getElementById('pos').textContent = fmt(pos); document.getElementById('seek').value = pos; }, 1000);
+  }
+</script>

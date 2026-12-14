@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ViceTunes fake player with lists</title>
+<!--
+  A stand-in for Spotify's web player for scripts\web-lists-selftest.ps1: play button that can lose
+  clicks, a queue panel and a search page that shows the old results for a while, then builds the new
+  list row by row, like the real one. It also plays "on another device" like the real page does: a
+  strip "Playing on <name>" in the bar and a Connect panel with the device rows (built like the real
+  one, with invented device names). It plays nothing. `window.fake` is what the test looks at.
+-->
+<header><a data-testid="user-widget-link" href="#">me</a></header>
+<main id="main"></main>
+<div id="side"></div>
+<aside data-testid="now-playing-bar" id="bar">
+  <div data-testid="general-controls"><button id="sh">S</button><button data-testid="control-button-skip-back" id="pv">&lt;</button>
+  <button data-testid="control-button-playpause" aria-label="Play" id="pp">Play</button>
+  <button data-testid="control-button-skip-forward" id="nx">&gt;</button>
+  <button data-testid="control-button-repeat" role="checkbox" aria-checked="false" id="rp">R</button></div>
+  <span data-testid="playback-position">0:18</span>
+  <div data-testid="playback-progressbar"><input type="range" min="0" max="200000" value="18000" id="seek"></div>
+  <button data-testid="control-button-queue" id="qb">Queue</button>
+  <button data-active="false" aria-pressed="false" aria-describedby="connect-message-nudge" aria-label="Connect to a device" id="cb">Connect</button>
+  <div id="strip"></div>
+</aside>
+<script>
+  const ME = 'This web browser';
+  const fake = window.fake = {
+    playing: false, lose: 0, loseRows: 0, clicks: 0, song: 'Song 0', cut: false,
+    // another device: `current` is the device that has the playback (ME = this page)
+    all: [ME, 'Laptop', 'Speaker'], current: ME, stripText: null,
+    remoteHits: 0, nextClicks: 0, seeks: 0, transferFail: false, transferDelay: 300, pickerDelay: 250, picks: 0,
+  };
+  Object.defineProperty(fake, 'remote', { get: () => (fake.current !== ME ? fake.current : null) });
+  const pp = document.getElementById('pp');
+  const hit = () => { if (fake.remote) fake.remoteHits++; };
+  const drawStrip = () => {
+    const text = fake.stripText || (fake.remote ? 'Playing on ' + fake.remote : '');
+    document.getElementById('strip').innerHTML = text
+      ? '<div><svg viewBox="0 0 16 16"></svg><button data-encore-id="textLink"><span data-encore-id="text" aria-live="polite">' + text + '</span></button></div>'
+      : '';
+  };
+  const show = fake.show = () => {
+    pp.setAttribute('aria-label', fake.playing ? 'Pause' : 'Play');
+    navigator.mediaSession.metadata = new MediaMetadata({ title: fake.song, artist: 'Band', album: '' });
+    drawStrip();
+  };
+  pp.onclick = () => { fake.clicks++; if (fake.lose > 0) { fake.lose--; return; } hit(); fake.playing = !fake.playing; show(); };
+  document.getElementById('nx').onclick = () => { fake.nextClicks++; hit(); };
+  document.getElementById('pv').onclick = hit;
+  document.getElementById('sh').onclick = hit;
+  document.getElementById('rp').onclick = hit;
+  document.getElementById('seek').oninput = () => { fake.seeks++; hit(); };
+  const row = (uri, title, sub, i) => `<div role="row" aria-rowindex="${i + 1}"><button aria-label="Play ${title}" data-song="${title}">p</button>` +
+    `<span id="listrow-title-spotify:${uri.replace('/', ':')}">${title}</span><a href="/${uri}">${title}</a>` +
+    `<span id="listrow-subtitle-x">${sub}</span><a href="/artist/bandbandbandband">Band</a></div>`;
+  document.addEventListener('click', (e) => {
+    const t = e.target.dataset && e.target.dataset.song;
+    if (!t) return;
+    if (fake.loseRows > 0) { fake.loseRows--; return; }
+    hit();
+    fake.song = t; fake.playing = true; show();
+  });
+  // queue: the song that plays comes first, under its own heading
+  fake.queue = ['Song 1', 'Song 2', 'Same', 'Song 4', 'Same', 'Song 6'];
+  document.getElementById('qb').onclick = () => {
+    const side = document.getElementById('side');
+    if (side.querySelector('aside[aria-label="Queue"]')) { side.innerHTML = ''; return; }
+    const r = (t, i) => row('track/queuequeuequeue' + i, t, 'Band', i);
+    side.innerHTML = '<aside aria-label="Queue"><h2>Now playing</h2>' + r(fake.song, 0) +
+      '<h2>Next in queue</h2>' + fake.queue.slice(0, 2).map((t, i) => r(t, i + 1)).join('') +
+      '<h2>Next from: My List</h2>' + fake.queue.slice(2).map((t, i) => r(t, i + 3)).join('') + '</aside>';
+  };
+  // The Connect panel, built like the real one: the current device in its own group, the others in a
+  // list, and two links at the end. The rows fill in a moment after the panel opens.
+  const hex = (n) => 'dev' + n.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const panelHtml = (full) => {
+    const others = fake.all.filter((n) => n !== fake.current);
+    return '<aside aria-label="Connect to a device"><div><h1>Connect</h1><span><div data-testid="PanelHeader_CloseButton"><button aria-label="Close">x</button></div></span></div>' +
+      '<div role="group"><div data-bottom-row="start-jam" aria-label="Current device" role="group">' +
+      '<div data-encore-id="listRow" role="group" aria-labelledby="listrow-title-device-picker-header" data-testid="device-picker-row-sidepanel"><div><svg data-testid="device-icon"></svg></div>' +
+      '<div><p data-encore-id="listRowTitle" id="listrow-title-device-picker-header" aria-hidden="true">' + (full ? fake.current : '') + '</p></div></div></div>' +
+      '<ul role="list" data-testid="devices-list-">' + (full ? others.map((n) => '<li role="listitem"><div data-encore-id="listRow" role="group" data-testid="device-picker-row-sidepanel">' +
+        '<div role="button" aria-disabled="false" data-dev="' + n + '" tabindex="-1"></div><div id="onClickHint' + hex(n) + '">Connect to this device</div>' +
+        '<div><span><p data-encore-id="listRowTitle" id="listrow-title-' + hex(n) + '" aria-hidden="true" data-testid="list-row-title"><span>' + n + '</span></p></span></div></div></li>').join('') : '') + '</ul>' +
+      '<a href="https://support.spotify.com/article/spotify-connect/"><div role="group" data-testid="list-row-external-link"><p data-encore-id="listRowTitle" id="listrow-title-Dont">Don\u2019t see your device?</p></div></a></div></aside>';
+  };
+  const side = document.getElementById('side');
+  const openPanel = () => {
+    side.innerHTML = panelHtml(false);
+    setTimeout(() => { if (side.querySelector('aside[aria-label="Connect to a device"]')) side.innerHTML = panelHtml(true); }, fake.pickerDelay);
+  };
+  const cb = document.getElementById('cb');
+  cb.onclick = () => { if (side.querySelector('aside[aria-label="Connect to a device"]')) side.innerHTML = ''; else openPanel(); };
+  side.addEventListener('click', (e) => {
+    if (e.target.closest('[data-testid="PanelHeader_CloseButton"] button')) { side.innerHTML = ''; return; }
+    const r = e.target.closest('[role="button"][data-dev]');
+    if (!r) return;
+    fake.picks++;
+    if (fake.transferFail) return;
+    const name = r.dataset.dev;
+    setTimeout(() => {
+      fake.current = name; drawStrip();
+      if (side.querySelector('aside[aria-label="Connect to a device"]')) side.innerHTML = panelHtml(true);
+    }, fake.transferDelay);
+  });
+  fake.noPicker = (on) => { if (on) cb.remove(); else if (!cb.isConnected) document.getElementById('bar').appendChild(cb); };
+  fake.reset = () => {
+    fake.noPicker(false);
+    side.innerHTML = '';
+    Object.assign(fake, { playing: false, lose: 0, loseRows: 0, clicks: 0, song: 'Song 0', all: [ME, 'Laptop', 'Speaker'], current: ME,
+      stripText: null, remoteHits: 0, nextClicks: 0, seeks: 0, transferFail: false, picks: 0,
+      queue: ['Song 1', 'Song 2', 'Same', 'Song 4', 'Same', 'Song 6'] });
+    show();
+  };
+  // search
+  const kinds = ['playlist', 'playlist', 'track', 'playlist', 'album', 'artist', 'track'];
+  window.addEventListener('popstate', () => {
+    const q = decodeURIComponent(location.pathname.split('/')[2] || '');
+    if (!location.pathname.startsWith('/search/')) return;
+    setTimeout(() => {
+      const main = document.getElementById('main');
+      main.innerHTML = '<div role="grid" aria-label="Search results" id="g"></div>';
+      for (let n = 0; n < 5; n++) setTimeout(() => {
+        for (let k = 0; k < 10; k++) {
+          const i = n * 10 + k, kind = kinds[i % kinds.length];
+          document.getElementById('g').insertAdjacentHTML('beforeend', row(kind + '/' + q + 'xxxxxxxxxx' + i, q + ' ' + kind + ' ' + i, kind, i));
+        }
+      }, n * 70);
+    }, 900);
+  });
+  show();
+</script>

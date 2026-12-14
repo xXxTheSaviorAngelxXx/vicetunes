@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ViceTunes Search, recent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B12}
+a{color:#2EE6F2}a:hover{color:#8FF4FA}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 512px; height: 1024px; box-sizing: border-box; background: #0B0B12; color: #F5F3FF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; padding: 28px 32px 0 32px; gap: 20px">
+
+<label style="display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 20px; border-radius: 36px; background: #1E1A33; font-size: 28px">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#B9B5D6" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+<span style="position: absolute; left: -9999px">Search songs, artists, playlists</span>
+<input placeholder="Songs, artists, playlists" style="flex: 1; min-width: 0; border: 0; background: transparent; color: #F5F3FF; font-size: 28px; font-family: inherit; outline: none">
+</label>
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<div style="font-size: 20px; font-weight: 600; letter-spacing: 1px; color: #B9B5D6">RECENT SEARCHES</div>
+<button style="height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: transparent; color: #2EE6F2; font-size: 20px; font-weight: 600">Clear all</button>
+</div>
+<sc-for list="{{recent}}" as="r" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px">
+<sc-if value="{{r.focused}}" hint-placeholder-val="{{false}}">
+<button style="flex: 1; display: flex; align-items: center; gap: 16px; height: 72px; padding: 0 14px; border-radius: 14px; border: 0; background: #1E1A33; outline: 4px solid #2EE6F2; outline-offset: 2px; color: #F5F3FF; text-align: left; font-size: 26px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B9B5D6" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{r.text}}</button>
+</sc-if>
+<sc-if value="{{r.plain}}" hint-placeholder-val="{{true}}">
+<button style="flex: 1; display: flex; align-items: center; gap: 16px; height: 72px; padding: 0 14px; border-radius: 14px; border: 0; background: transparent; color: #F5F3FF; text-align: left; font-size: 26px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B9B5D6" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{r.text}}</button>
+</sc-if>
+<button aria-label="Remove {{r.text}} from recent searches" style="width: 56px; height: 56px; border-radius: 28px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B9B5D6" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
+</sc-for>
+</div>
+
+<div role="group" aria-label="On-screen keyboard, US layout" style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="4">
+<div style="display: flex; justify-content: center; gap: 6px">
+<sc-for list="{{row.keys}}" as="k" hint-placeholder-count="10">
+<sc-if value="{{k.focused}}" hint-placeholder-val="{{false}}">
+<button aria-label="{{k.name}}" style="flex: {{k.flex}}; height: 60px; border-radius: 10px; border: 0; background: #F5F3FF; color: #0B0B12; font-size: 24px; font-weight: 600; outline: 4px solid #2EE6F2; outline-offset: 2px">{{k.label}}</button>
+</sc-if>
+<sc-if value="{{k.go}}" hint-placeholder-val="{{false}}">
+<button aria-label="{{k.name}}" style="flex: {{k.flex}}; height: 60px; border-radius: 10px; border: 0; background: #FF4FA3; color: #0B0B12; font-size: 20px; font-weight: 600">{{k.label}}</button>
+</sc-if>
+<sc-if value="{{k.plain}}" hint-placeholder-val="{{true}}">
+<button aria-label="{{k.name}}" style="flex: {{k.flex}}; height: 60px; border-radius: 10px; border: 0; background: #1E1A33; color: #F5F3FF; font-size: {{k.size}}">{{k.label}}</button>
+</sc-if>
+</sc-for>
+</div>
+</sc-for>
+</div>
+
+<div style="margin-top: auto; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: center; gap: 22px; font-size: 20px; color: #B9B5D6; padding-bottom: 14px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 30px; height: 30px; border-radius: 15px; border: 2px solid #B9B5D6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: #F5F3FF">A</span>Search</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 30px; height: 30px; border-radius: 15px; border: 2px solid #B9B5D6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: #F5F3FF">X</span>Remove</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 30px; height: 30px; border-radius: 15px; border: 2px solid #B9B5D6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: #F5F3FF">LT</span>Keyboard</span>
+</div>
+<nav aria-label="Tabs" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 96px; margin: 0 -32px; border-top: 1px solid #2C2745; background: #0B0B12">
+<a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #B9B5D6; text-decoration: none; font-size: 20px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Playing</a>
+<a href="SearchRecent.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #FF4FA3; text-decoration: none; font-size: 20px; font-weight: 600"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search</a>
+<a href="Library.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #B9B5D6; text-decoration: none; font-size: 20px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l6 16"/></svg>Library</a>
+<a href="Devices.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #B9B5D6; text-decoration: none; font-size: 20px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="12" height="14" rx="2"/><rect x="17" y="8" width="4" height="11" rx="1"/></svg>Devices</a>
+</nav>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":512,"height":1024}}'>
+class Component extends DCLogic {
+renderVals() {
+const letter = (c) => ({ label: c, name: c, flex: '0 0 39px', size: '24px' });
+const rows = [
+'qwertyuiop'.split('').map(letter),
+'asdfghjkl'.split('').map(letter),
+'zxcvbnm'.split('').map(letter).concat([{ label: '⌫', name: 'Backspace', flex: '0 0 84px', size: '24px' }]),
+[
+{ label: '123', name: 'Numbers and symbols', flex: '0 0 84px', size: '20px' },
+{ label: 'space', name: 'Space', flex: '1 1 0', size: '20px' },
+{ label: 'Search', name: 'Search', flex: '0 0 110px', size: '20px', go: true }
+]
+];
+const recent = ['night drive', 'the palm static', 'synthwave 80s', 'miami signal'];
+return {
+recent: recent.map((text, i) => ({ text, focused: i === 0, plain: i !== 0 })),
+rows: rows.map((keys) => ({
+keys: keys.map((k) => ({ ...k, focused: false, go: !!k.go, plain: !k.go }))
+}))
+};
+}
+}
+</script>
+</body>
+</html>

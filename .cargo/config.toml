@@ -1,0 +1,4 @@
+# Static C runtime for every Windows binary of this workspace: players do not need the Visual C++
+# redistributable, and the sidecar (ViceTunes.asi / ViceTunes.dll) imports nothing but kernel32.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

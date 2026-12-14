@@ -1,0 +1,7 @@
+# An advertisement on the fake player (start with ?ad=1): our Now Playing says "Advertisement",
+# and Next, which the page disables, is refused with a notice (nothing is skipped).
+wait 6
+shot ad
+touch 358 710
+wait 1.5
+shot ad-next-refused

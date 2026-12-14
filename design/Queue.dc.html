@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ViceTunes Queue</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B12}
+a{color:#2EE6F2}a:hover{color:#8FF4FA}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 512px; height: 1024px; box-sizing: border-box; background: #0B0B12; color: #F5F3FF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; padding: 28px 32px 0 32px; gap: 16px">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" aria-label="Back to Now Playing" style="width: 52px; height: 52px; border-radius: 26px; background: #1E1A33; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F5F3FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div style="display: flex; flex-direction: column">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; line-height: 48px">Queue</div>
+<div style="font-size: 20px; color: #B9B5D6">Playing from <span style="color: #F5F3FF; font-weight: 600">Night Drive</span></div>
+</div>
+</div>
+
+<div style="font-size: 18px; font-weight: 600; letter-spacing: 1px; color: #B9B5D6; padding-top: 4px">NEXT IN QUEUE</div>
+<button style="display: flex; align-items: center; gap: 16px; height: 76px; padding: 0 12px; border-radius: 14px; border: 0; background: transparent; color: #F5F3FF; text-align: left">
+<span style="width: 28px; font-size: 20px; color: #B9B5D6; text-align: right">1</span>
+<span style="width: 56px; height: 56px; border-radius: 8px; flex-shrink: 0; background: linear-gradient(135deg, #0E5E73, #2EE6F2)"></span>
+<span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ocean Lights</span><span style="font-size: 19px; color: #B9B5D6">Miami Signal · added by you</span></span>
+</button>
+
+<div style="font-size: 18px; font-weight: 600; letter-spacing: 1px; color: #B9B5D6; padding-top: 4px">NEXT FROM NIGHT DRIVE</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{tracks}}" as="t" hint-placeholder-count="6">
+<sc-if value="{{t.focused}}" hint-placeholder-val="{{false}}">
+<button style="display: flex; align-items: center; gap: 16px; height: 76px; padding: 0 12px; border-radius: 14px; border: 0; background: #1E1A33; outline: 4px solid #2EE6F2; outline-offset: 2px; color: #F5F3FF; text-align: left">
+<span style="width: 28px; font-size: 20px; color: #2EE6F2; font-weight: 600; text-align: right">{{t.n}}</span>
+<span style="width: 56px; height: 56px; border-radius: 8px; flex-shrink: 0; background: {{t.cover}}"></span>
+<span style="display: flex; flex-direction: column; min-width: 0; flex: 1"><span style="font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span><span style="font-size: 19px; color: #B9B5D6">{{t.artist}}</span></span>
+<span style="font-size: 18px; font-weight: 600; color: #FF4FA3; flex-shrink: 0">Play now</span>
+</button>
+</sc-if>
+<sc-if value="{{t.plain}}" hint-placeholder-val="{{true}}">
+<button style="display: flex; align-items: center; gap: 16px; height: 76px; padding: 0 12px; border-radius: 14px; border: 0; background: transparent; color: #F5F3FF; text-align: left">
+<span style="width: 28px; font-size: 20px; color: #B9B5D6; text-align: right">{{t.n}}</span>
+<span style="width: 56px; height: 56px; border-radius: 8px; flex-shrink: 0; background: {{t.cover}}"></span>
+<span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span><span style="font-size: 19px; color: #B9B5D6">{{t.artist}}</span></span>
+</button>
+</sc-if>
+</sc-for>
+</div>
+
+<div style="margin-top: auto; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: center; gap: 20px; font-size: 20px; color: #B9B5D6; padding-bottom: 14px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 30px; height: 30px; border-radius: 15px; border: 2px solid #B9B5D6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: #F5F3FF">A</span>Play now</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 30px; height: 30px; border-radius: 15px; border: 2px solid #B9B5D6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: #F5F3FF">X</span>Remove</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 30px; height: 30px; border-radius: 15px; border: 2px solid #B9B5D6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: #F5F3FF">B</span>Back</span>
+</div>
+<nav aria-label="Tabs" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 96px; margin: 0 -32px; border-top: 1px solid #2C2745; background: #0B0B12">
+<a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #FF4FA3; text-decoration: none; font-size: 20px; font-weight: 600"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Playing</a>
+<a href="SearchRecent.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #B9B5D6; text-decoration: none; font-size: 20px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search</a>
+<a href="Library.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #B9B5D6; text-decoration: none; font-size: 20px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l6 16"/></svg>Library</a>
+<a href="Devices.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #B9B5D6; text-decoration: none; font-size: 20px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="12" height="14" rx="2"/><rect x="17" y="8" width="4" height="11" rx="1"/></svg>Devices</a>
+</nav>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":512,"height":1024}}'>
+class Component extends DCLogic {
+renderVals() {
+const tracks = [
+{ title: 'Pastel Highway', artist: 'The Palm Static', cover: 'linear-gradient(135deg, #7A1E6A, #FF4FA3)' },
+{ title: 'Causeway Lights', artist: 'Miami Signal', cover: 'linear-gradient(135deg, #3A1450, #FFB547)' },
+{ title: 'After Hours', artist: 'Coral Tape', cover: 'linear-gradient(135deg, #4B2BD6, #2EE6F2)' },
+{ title: 'Velvet Overpass', artist: 'Night Driver', cover: 'linear-gradient(135deg, #0E5E73, #2EE6F2)' },
+{ title: 'Ocean Drive 1986', artist: 'The Palm Static', cover: 'linear-gradient(135deg, #FF4F7B, #FFD36E)' },
+{ title: 'Neon Rain', artist: 'Coral Tape', cover: 'linear-gradient(135deg, #2A1036, #FF4FA3)' }
+];
+return { tracks: tracks.map((t, i) => ({ ...t, n: i + 2, focused: i === 4, plain: i !== 4 })) };
+}
+}
+</script>
+</body>
+</html>

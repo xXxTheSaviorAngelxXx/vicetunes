@@ -1,0 +1,8 @@
+@font-face{font-family:Inter;font-weight:400;src:url(../../assets/fonts/Inter-Regular.ttf)}
+@font-face{font-family:Inter;font-weight:600;src:url(../../assets/fonts/Inter-SemiBold.ttf)}
+@font-face{font-family:Grotesk;font-weight:700;src:url(../../assets/fonts/SpaceGrotesk-Bold.ttf)}
+*{box-sizing:border-box;margin:0}
+body{width:1280px;overflow:hidden;background:#0B0B12;color:#F5F3FF;font:400 22px Inter}
+h1,h2{font-family:Grotesk;font-weight:700;letter-spacing:-.02em}
+.phone{border-radius:44px;background:#05050a;padding:12px;border:2px solid #3A3458}
+.phone img{display:block;width:100%;border-radius:32px}

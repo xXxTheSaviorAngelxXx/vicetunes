@@ -1,0 +1,16 @@
+Slint
+=====
+
+vicetunes.exe and the setup window of Install-ViceTunes.exe draw their screens with the Slint
+user interface toolkit (https://slint.dev).
+
+Slint is offered under GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR
+LicenseRef-Slint-Software-3.0. ViceTunes uses it under the Slint Royalty-free
+Desktop, Mobile, and Web Applications License 2.0, the full text of which is in
+Slint-Royalty-free-2.0.md next to this file. ViceTunes' own code stays MIT.
+
+Attribution required by that licence: ViceTunes shows the unmodified "AboutSlint"
+widget on the screen "About ViceTunes" (Devices tab) and on the "About" page of the setup
+window.
+
+Made with Slint: https://slint.dev/made-with-slint

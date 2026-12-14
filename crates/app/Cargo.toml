@@ -1,0 +1,51 @@
+[package]
+name = "vicetunes"
+description = "ViceTunes phone app (M0: test pattern stub)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vicetunes"
+path = "src/main.rs"
+
+[dependencies]
+vphone-proto.workspace = true
+webhost = { path = "../webhost" }
+log.workspace = true
+env_logger.workspace = true
+ctrlc = "3"
+
+windows.workspace = true
+tokio.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form", "query"] }
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "form", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+sha2 = "0.11"
+base64 = "0.23"
+getrandom = "0.4"
+thiserror = "2"
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+url = "2"
+librespot = { git = "https://github.com/librespot-org/librespot", rev = "15e02e86c72d96dd39d548e3749f00abe39ffdde", default-features = false, features = ["native-tls", "rodio-backend", "with-libmdns"], optional = true }
+
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-path"] }
+png = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["test-util"] }
+
+[features]
+default = ["librespot-backend"]
+# In-process librespot player (Spotify Connect device). Off = ConnectPlayer only (fast builds).
+librespot-backend = ["dep:librespot"]

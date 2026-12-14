@@ -1,0 +1,21 @@
+[package]
+name = "phone-viewer"
+description = "Fake phone: plays the runner role of the VPhone Screen Protocol in a desktop window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "phone-viewer"
+path = "src/main.rs"
+
+[dependencies]
+vphone-proto.workspace = true
+log.workspace = true
+env_logger.workspace = true
+winit = "0.30"
+softbuffer = "0.4"
+gilrs = "0.11"
+png = "0.18"

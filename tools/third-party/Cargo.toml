@@ -1,0 +1,15 @@
+[package]
+name = "third-party-licenses"
+description = "Writes THIRD-PARTY.txt: every crate that ends up in the release binaries, with its licence texts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.11"
+
+[dev-dependencies]
+tempfile = "3"

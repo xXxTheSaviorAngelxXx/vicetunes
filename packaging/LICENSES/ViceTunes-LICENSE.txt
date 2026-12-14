@@ -1,0 +1,42 @@
+ViceTunes License, version 1.0
+
+Copyright (c) 2026 ViceTunes
+
+In short (this part is a summary, the terms below count): use it, change it, share it, put it in
+your own project, for free or not. Just say clearly that it comes from ViceTunes and link to us.
+
+Terms
+
+Permission is granted, free of charge, to anyone who gets a copy of this software and its
+documentation (the "Software"), to use, copy, change, merge, publish, share, sublicense and sell
+copies of it, and to let others do the same, under these conditions:
+
+1. Credit. Every project, mod, download or public build that contains the Software, or a changed
+   version of it, or a substantial part of it, must show this credit where its users can easily see
+   it, in the README or on the download page, and also in the program's "About" or credits screen if
+   it has one:
+
+       Based on ViceTunes (https://github.com/xXxTheSaviorAngelxXx/vicetunes)
+
+2. Keep this text. Copies and substantial parts of the Software must include this license.
+
+3. Say what changed. A changed version must say that it was changed, and must not be presented as the
+   official ViceTunes or as approved by its authors.
+
+Playing with the Software, or changing it for yourself without sharing it, needs no credit.
+
+Parts under other licenses
+
+The folder crates/vphone-proto (the shared memory protocol) is under the MIT License in that folder,
+so that game runners and other phone apps can use it freely. Third-party code, fonts and libraries
+keep their own licenses, see docs/licensing.md. These terms do not cover Spotify, its name or its
+content, the game, or any other trademark.
+
+No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. THIS INCLUDES ANY ACTION A MUSIC SERVICE TAKES
+ON A USER'S ACCOUNT.

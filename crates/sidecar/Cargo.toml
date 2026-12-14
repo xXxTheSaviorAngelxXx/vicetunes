@@ -1,0 +1,29 @@
+# The sidecar is its own workspace: it is `no_std` and must be built with panic = "abort" (a panic
+# must end its one thread, never unwind into the game), which a profile can only say per workspace.
+# The main workspace (and its `cargo test` / `cargo clippy`) leaves it out; `tools/shim-testbed`
+# builds it and tests the real DLL, and `scripts/package.ps1` ships it.
+[workspace]
+
+[package]
+name = "vicetunes-sidecar"
+description = "ViceTunes.asi / ViceTunes.dll: starts vicetunes.exe with the game and stops it when the game ends"
+# Keep equal to [workspace.package] version in the repository's root Cargo.toml (package.ps1 checks).
+version = "0.9.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.95"
+publish = false
+
+[lib]
+# One cdylib, shipped under two names (ViceTunes.asi and ViceTunes.dll).
+crate-type = ["cdylib"]
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

@@ -1,0 +1,1203 @@
+// The ViceTunes installer window (860 x 560 and larger). It only draws: every word and every state
+// is pushed in from Rust through the `S` global (see src/wizard.rs, `View`). Dark neon look from
+// design/README.md: base #0B0B12, surface #1E1A33, text #F5F3FF, secondary #B9B5D6, pink #FF4FA3,
+// cyan #2EE6F2 (focus ring). Fonts: Space Grotesk for headings, Inter for the rest.
+import "../../../assets/fonts/Inter-Regular.ttf";
+import "../../../assets/fonts/Inter-SemiBold.ttf";
+import "../../../assets/fonts/SpaceGrotesk-Bold.ttf";
+import { AboutSlint } from "std-widgets.slint";
+
+export struct BtnV {
+    label: string,
+    kind: int,
+    enabled: bool,
+}
+
+export struct CardV {
+    name: string,
+    path: string,
+    how: string,
+    badge: string,
+    tone: int,
+    installed: bool,
+    selected: bool,
+}
+
+export struct ItemV {
+    tone: int,
+    title: string,
+    text: string,
+    fix: string,
+}
+
+export struct DetV {
+    name: string,
+    place: string,
+    action: string,
+    tone: int,
+}
+
+export global T {
+    out property <color> base: #0B0B12;
+    out property <color> surface: #1E1A33;
+    out property <color> surface-dim: #16142A;
+    out property <color> text: #F5F3FF;
+    out property <color> sec: #B9B5D6;
+    out property <color> dim: #8F8AB0;
+    out property <color> pink: #FF4FA3;
+    out property <color> cyan: #2EE6F2;
+    out property <color> amber: #FFB547;
+    out property <color> red: #FF6B8E;
+    out property <color> line: #3A3458;
+    out property <color> track: #2C2745;
+    // 0 plain, 1 ok, 2 warning, 3 problem
+    pure public function tone(t: int) -> color {
+        return t == 1 ? T.cyan : t == 2 ? T.amber : t == 3 ? T.red : T.sec;
+    }
+}
+
+export global S {
+    // 0 welcome, 1 folder, 2 review, 3 working, 4 result, 5 login, 6 done, 7 doctor, 8 uninstall, 9 about
+    in property <int> page;
+    in property <string> title;
+    in property <string> lead;
+    in property <[string]> steps;
+    in property <int> step: -1;
+    in property <[BtnV]> buttons;
+    in property <bool> has-primary;
+    in property <BtnV> primary;
+    in property <bool> has-about;
+    in property <string> busy-text;
+    in property <bool> has-notice;
+    in property <int> notice-tone;
+    in property <string> notice-title;
+    in property <string> notice-text;
+    in property <bool> has-status;
+    in property <int> status-tone;
+    in property <string> status-title;
+    in property <string> status-text;
+    in property <[CardV]> cards;
+    in property <int> selected: -1;
+    in property <[ItemV]> items;
+    in property <[DetV]> details;
+    in property <bool> details-open;
+    in property <bool> has-check;
+    in property <string> check-label;
+    in property <bool> check-checked;
+    in property <string> check-note;
+    in property <string> hint;
+    in property <string> version;
+    // Moves while something is being done. Rust sets it from a timer; the pictures use a fixed value.
+    in property <float> phase: 0.3;
+
+    callback press(int);
+    callback press-primary();
+    callback press-about();
+    callback select(int);
+    callback move(int);
+    callback escape();
+    callback set-check(bool);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Small pieces
+// ---------------------------------------------------------------------------------------------
+
+// The ViceTunes tile: gradient square, white note, pink dot. Same picture as the .exe icon
+// (the icon files are drawn from this component, see `--write-icon`).
+component Logo inherits Rectangle {
+    in property <length> size: 56px;
+    width: size;
+    height: size;
+    border-radius: size * 0.225;
+    background: @linear-gradient(135deg, #4B2BD6 0%, #8A1F78 100%);
+    Path {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 256;
+        viewbox-height: 256;
+        commands: "M130.1 161 A40 30 -22 1 0 55.9 191 A40 30 -22 1 0 130.1 161 Z";
+        fill: #FFFFFF;
+    }
+    Path {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 256;
+        viewbox-height: 256;
+        commands: "M119 50 H137 V172 H119 Z";
+        fill: #FFFFFF;
+    }
+    Path {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 256;
+        viewbox-height: 256;
+        commands: "M137 50 C143 92 199 100 197 160 C189 132 163 106 137 100 Z";
+        fill: #FFFFFF;
+    }
+    Rectangle {
+        x: parent.width * (190 / 256);
+        y: parent.height * (26 / 256);
+        width: parent.width * (36 / 256);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: T.pink;
+    }
+}
+
+component ToneIcon inherits Rectangle {
+    in property <int> tone;
+    in property <length> size: 22px;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: T.tone(tone).with-alpha(0.18);
+    if tone == 1: Path {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M7 12.5 L10.5 16 L17 8.5";
+        stroke: T.cyan;
+        stroke-width: 2.2px * root.size / 24px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+    }
+    if tone == 3: Path {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M8 8 L16 16 M16 8 L8 16";
+        stroke: T.red;
+        stroke-width: 2.2px * root.size / 24px;
+        stroke-line-cap: round;
+        fill: transparent;
+    }
+    if tone == 2: Path {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M12 7 L12 13.2 M12 16.6 L12 16.7";
+        stroke: T.amber;
+        stroke-width: 2.4px * root.size / 24px;
+        stroke-line-cap: round;
+        fill: transparent;
+    }
+    if tone == 0: Rectangle {
+        width: root.size * 0.32;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: T.sec;
+    }
+}
+
+component Ring inherits Rectangle {
+    in property <bool> on;
+    in property <length> radius: 12px;
+    background: transparent;
+    if on: Rectangle {
+        x: -5px;
+        y: -5px;
+        width: root.width + 10px;
+        height: root.height + 10px;
+        background: transparent;
+        border-width: 3px;
+        border-color: T.cyan;
+        border-radius: radius + 5px;
+    }
+}
+
+component Btn inherits Rectangle {
+    in property <string> label;
+    in property <int> kind;   // 0 primary, 1 secondary, 2 quiet
+    in property <bool> enabled: true;
+    callback clicked();
+    height: kind == 0 ? 48px : kind == 1 ? 44px : 36px;
+    border-radius: kind == 2 ? 8px : 12px;
+    background: kind == 0 ? (enabled ? (ta.has-hover ? #FF6FB3 : T.pink) : T.line)
+        : kind == 1 ? (ta.has-hover && enabled ? #2A2447 : T.surface)
+        : (ta.has-hover && enabled ? T.surface : transparent);
+    border-width: kind == 1 ? 1px : 0px;
+    border-color: T.line;
+    HorizontalLayout {
+        padding-left: kind == 2 ? 14px : 24px;
+        padding-right: kind == 2 ? 14px : 24px;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            font-size: kind == 2 ? 14px : 15px;
+            color: kind == 0 ? (enabled ? T.base : T.dim) : kind == 1 ? (enabled ? T.text : T.dim) : (enabled ? T.sec : T.dim);
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Ring {
+        on: fs.has-focus;
+        radius: root.border-radius;
+    }
+}
+
+component Scroll inherits Rectangle {
+    // A vertical list that scrolls with the wheel and shows a thin thumb.
+    in property <length> gap: 8px;
+    in-out property <length> content-y <=> fl.content-y;
+    out property <length> list-height: lay.preferred-height;
+    clip: true;
+    fl := Flickable {
+        width: root.width;
+        height: root.height;
+        content-width: root.width;
+        content-height: max(lay.preferred-height, root.height);
+        lay := VerticalLayout {
+            width: root.width - 12px;
+            spacing: root.gap;
+            alignment: start;
+            @children
+        }
+    }
+    if list-height > root.height + 1px: Rectangle {
+        x: root.width - 5px;
+        width: 4px;
+        y: root.height * (-fl.content-y / fl.content-height);
+        height: root.height * root.height / fl.content-height;
+        border-radius: 2px;
+        background: T.line;
+    }
+}
+
+component Notice inherits Rectangle {
+    in property <int> tone;
+    in property <string> title;
+    in property <string> text;
+    background: T.tone(tone).with-alpha(0.10);
+    border-width: 1px;
+    border-color: T.tone(tone).with-alpha(0.55);
+    border-radius: 12px;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            ToneIcon {
+                tone: root.tone;
+                size: 24px;
+            }
+        }
+        VerticalLayout {
+            spacing: 3px;
+            alignment: center;
+            Text {
+                text: root.title;
+                color: T.text;
+                font-family: "Inter SemiBold";
+                font-weight: 600;
+                font-size: 15px;
+                wrap: word-wrap;
+            }
+            if root.text != "": Text {
+                text: root.text;
+                color: T.sec;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component ItemRow inherits Rectangle {
+    in property <ItemV> item;
+    in property <bool> card;
+    background: card ? T.surface-dim : transparent;
+    border-radius: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        padding-top: card ? 12px : 2px;
+        padding-bottom: card ? 12px : 2px;
+        padding-left: card ? 14px : 0px;
+        padding-right: card ? 14px : 0px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            ToneIcon {
+                tone: item.tone;
+                size: 22px;
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            alignment: start;
+            Text {
+                text: item.title;
+                color: T.text;
+                font-family: item.text == "" ? "Inter" : "Inter SemiBold";
+                font-weight: item.text == "" ? 400 : 600;
+                font-size: 15px;
+                wrap: word-wrap;
+            }
+            if item.text != "": Text {
+                text: item.text;
+                color: T.sec;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            if item.fix != "": Text {
+                text: "What to do: " + item.fix;
+                color: T.pink;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component Badge inherits Rectangle {
+    in property <string> text;
+    in property <int> tone;
+    height: 24px;
+    border-radius: 12px;
+    background: T.tone(tone).with-alpha(0.16);
+    border-width: 1px;
+    border-color: T.tone(tone).with-alpha(0.45);
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-family: "Inter SemiBold";
+            font-weight: 600;
+            font-size: 12px;
+            color: T.tone(tone);
+        }
+    }
+}
+
+component FolderCard inherits Rectangle {
+    in property <CardV> card;
+    callback chosen();
+    height: 78px;
+    border-radius: 14px;
+    background: card.selected ? #2A2147 : (ta.has-hover ? #231E3C : T.surface);
+    border-width: card.selected ? 2px : 1px;
+    border-color: card.selected ? T.pink : T.line;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.chosen();
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.chosen();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 16px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                border-width: 2px;
+                border-color: card.selected ? T.pink : T.dim;
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: card.selected ? T.pink : transparent;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: card.name;
+                    color: T.text;
+                    font-family: "Space Grotesk";
+                    font-weight: 700;
+                    font-size: 18px;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                Badge {
+                    text: card.badge;
+                    tone: card.tone;
+                }
+            }
+            Text {
+                text: card.path;
+                color: T.sec;
+                font-size: 13px;
+                overflow: elide;
+            }
+            Text {
+                text: card.installed ? card.how + ". ViceTunes is set up here." : card.how;
+                color: T.dim;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+    }
+    Ring {
+        on: fs.has-focus;
+        radius: 14px;
+    }
+}
+
+component Progress inherits Rectangle {
+    in property <float> phase;
+    height: 8px;
+    border-radius: 4px;
+    background: T.track;
+    clip: true;
+    Rectangle {
+        width: parent.width * 0.38;
+        height: parent.height;
+        x: (parent.width - self.width) * phase;
+        border-radius: 4px;
+        background: @linear-gradient(90deg, T.pink 0%, T.cyan 100%);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sidebar
+// ---------------------------------------------------------------------------------------------
+
+component StepRow inherits Rectangle {
+    in property <string> label;
+    in property <int> index;
+    in property <int> current;
+    height: 34px;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: index == current ? T.pink : transparent;
+                border-width: index == current ? 0px : 2px;
+                border-color: index < current ? T.cyan : T.line;
+                if index < current: Path {
+                    width: parent.width;
+                    height: parent.height;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: "M7 12.5 L10.5 16 L17 8.5";
+                    stroke: T.cyan;
+                    stroke-width: 2.2px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                    fill: transparent;
+                }
+                if index >= current: Text {
+                    text: "\{index + 1}";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-family: "Inter SemiBold";
+                    font-weight: 600;
+                    font-size: 12px;
+                    color: index == current ? T.base : T.dim;
+                }
+            }
+        }
+        Text {
+            text: label;
+            vertical-alignment: center;
+            font-size: 15px;
+            font-family: index == current ? "Inter SemiBold" : "Inter";
+            font-weight: index == current ? 600 : 400;
+            color: index == current ? T.text : index < current ? T.sec : T.dim;
+        }
+    }
+}
+
+component Sidebar inherits Rectangle {
+    width: 248px;
+    background: @linear-gradient(180deg, #2A1036 0%, #140E24 55%, #0F0C1B 100%);
+    VerticalLayout {
+        padding-left: 32px;
+        padding-right: 24px;
+        padding-top: 40px;
+        padding-bottom: 28px;
+        spacing: 6px;
+        Logo {
+            size: 60px;
+        }
+        Rectangle {
+            height: 10px;
+        }
+        Text {
+            text: "ViceTunes";
+            color: T.text;
+            font-family: "Space Grotesk";
+            font-weight: 700;
+            font-size: 28px;
+        }
+        Text {
+            text: "Setup";
+            color: T.sec;
+            font-size: 15px;
+        }
+        Rectangle {
+            height: 30px;
+        }
+        if S.steps.length > 0: VerticalLayout {
+            spacing: 4px;
+            for s[i] in S.steps: StepRow {
+                label: s;
+                index: i;
+                current: S.step;
+            }
+        }
+        if S.steps.length == 0: Text {
+            text: "Music for your\nin-game phone.";
+            color: T.sec;
+            font-size: 15px;
+            wrap: word-wrap;
+        }
+        Rectangle {
+            vertical-stretch: 1;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "Version " + S.version;
+                color: T.dim;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            if S.has-about: Btn {
+                label: "About";
+                kind: 2;
+            clicked => {
+                    S.press-about();
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pages
+// ---------------------------------------------------------------------------------------------
+
+// A little phone with the ViceTunes icon on its home screen, selected like in the game.
+component PhoneArt inherits Rectangle {
+    width: 150px;
+    height: 262px;
+    border-radius: 28px;
+    background: #120F22;
+    border-width: 2px;
+    border-color: T.line;
+    Rectangle {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 16px;
+        border-radius: 21px;
+        background: @linear-gradient(180deg, #3A1450 0%, #1A1230 65%, #120F22 100%);
+        clip: true;
+        Rectangle {
+            x: (parent.width - 40px) / 2;
+            y: 9px;
+            width: 40px;
+            height: 7px;
+            border-radius: 3.5px;
+            background: #0B0B12;
+        }
+        for i in 12: Rectangle {
+            x: 14px + mod(i, 3) * 40px;
+            y: 44px + floor(i / 3) * 48px;
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: [#3A3458, #4B3F78, #2C2745, #5A3B73][mod(i * 7, 4)];
+            visible: i != 10;
+        }
+        Rectangle {
+            x: 14px + 40px - 3px;
+            y: 44px + 3 * 48px - 3px;
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            border-width: 2px;
+            border-color: T.cyan;
+        }
+        Logo {
+            x: 14px + 40px;
+            y: 44px + 3 * 48px;
+            size: 32px;
+        }
+    }
+}
+
+component WelcomePage inherits HorizontalLayout {
+    spacing: 28px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 10px;
+        if S.busy-text != "": Text {
+            text: S.busy-text;
+            color: T.sec;
+            font-size: 15px;
+        }
+        if S.has-status: Notice {
+            tone: S.status-tone;
+            title: S.status-title;
+            text: S.status-text;
+        }
+        for it[n] in S.items: Rectangle {
+            border-radius: 12px;
+            background: T.surface-dim;
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 14px;
+                spacing: 14px;
+                VerticalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: T.pink.with-alpha(0.18);
+                        Text {
+                            text: "\{n + 1}";
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            font-family: "Space Grotesk";
+                            font-weight: 700;
+                            font-size: 14px;
+                            color: T.pink;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    Text {
+                        text: it.title;
+                        color: T.text;
+                        font-family: "Inter SemiBold";
+                        font-weight: 600;
+                        font-size: 15px;
+                    }
+                    Text {
+                        text: it.text;
+                        color: T.sec;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+        }
+        Text {
+            text: S.hint;
+            color: T.dim;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        PhoneArt { }
+    }
+}
+
+component FolderPage inherits VerticalLayout {
+    spacing: 12px;
+    if S.busy-text != "": VerticalLayout {
+        spacing: 14px;
+        padding-top: 18px;
+        Progress {
+            phase: S.phase;
+        }
+        Text {
+            text: S.busy-text;
+            color: T.sec;
+            font-size: 15px;
+        }
+    }
+    if S.busy-text == "": Scroll {
+        vertical-stretch: 1;
+        gap: 10px;
+        for c[i] in S.cards: FolderCard {
+            card: c;
+            chosen => {
+                S.select(i);
+            }
+        }
+    }
+    if S.has-notice: Notice {
+        tone: S.notice-tone;
+        title: S.notice-title;
+        text: S.notice-text;
+    }
+    if S.busy-text == "": Text {
+        text: S.hint;
+        color: T.dim;
+        font-size: 13px;
+    }
+}
+
+component ReviewPage inherits VerticalLayout {
+    spacing: 12px;
+    if S.busy-text != "": VerticalLayout {
+        spacing: 14px;
+        padding-top: 18px;
+        Progress {
+            phase: S.phase;
+        }
+        Text {
+            text: S.busy-text;
+            color: T.sec;
+            font-size: 15px;
+        }
+    }
+    if S.has-notice: Notice {
+        tone: S.notice-tone;
+        title: S.notice-title;
+        text: S.notice-text;
+    }
+    if S.busy-text == "" && !S.details-open: Scroll {
+        vertical-stretch: 1;
+        gap: 10px;
+        for it in S.items: ItemRow {
+            item: it;
+            card: true;
+        }
+    }
+    if S.busy-text == "" && S.details-open: VerticalLayout {
+        spacing: 10px;
+        vertical-stretch: 1;
+        Rectangle {
+            border-radius: 12px;
+            background: T.surface-dim;
+            vertical-stretch: 1;
+            Scroll {
+                x: 14px;
+                y: 10px;
+                width: parent.width - 28px;
+                height: parent.height - 20px;
+                gap: 10px;
+                for d in S.details: Rectangle {
+                    VerticalLayout {
+                        spacing: 1px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text {
+                                text: d.name;
+                                color: T.text;
+                                font-family: "Inter SemiBold";
+                                font-weight: 600;
+                                font-size: 14px;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: d.action;
+                                color: T.tone(d.tone == 0 ? 1 : d.tone);
+                                font-size: 13px;
+                                horizontal-alignment: right;
+                            }
+                        }
+                        Text {
+                            text: d.place;
+                            color: T.sec;
+                            font-size: 12px;
+                            wrap: char-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component WorkingPage inherits VerticalLayout {
+    spacing: 16px;
+    padding-top: 26px;
+    Progress {
+        phase: S.phase;
+    }
+    Text {
+        text: S.busy-text;
+        color: T.sec;
+        font-size: 15px;
+    }
+}
+
+component ResultPage inherits VerticalLayout {
+    spacing: 10px;
+    Scroll {
+        vertical-stretch: 1;
+        gap: 14px;
+        for it in S.items: ItemRow {
+            item: it;
+        }
+    }
+    Text {
+        text: S.hint;
+        color: T.sec;
+        font-size: 14px;
+    }
+}
+
+component LoginPage inherits VerticalLayout {
+    spacing: 14px;
+    padding-top: 6px;
+    if S.has-status: Notice {
+        tone: S.status-tone;
+        title: S.status-title;
+        text: S.status-text;
+    }
+    if S.busy-text != "": VerticalLayout {
+        spacing: 14px;
+        padding-top: 10px;
+        Progress {
+            phase: S.phase;
+        }
+        Text {
+            text: S.busy-text;
+            color: T.sec;
+            font-size: 15px;
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+    }
+}
+
+component DonePage inherits VerticalLayout {
+    spacing: 14px;
+    padding-top: 6px;
+    if S.has-status: Notice {
+        tone: S.status-tone;
+        title: S.status-title;
+        text: S.status-text;
+    }
+    Scroll {
+        vertical-stretch: 1;
+        gap: 14px;
+        for it in S.items: ItemRow {
+            item: it;
+        }
+    }
+}
+
+component DoctorPage inherits VerticalLayout {
+    spacing: 8px;
+    if S.busy-text != "": VerticalLayout {
+        spacing: 14px;
+        padding-top: 18px;
+        Progress {
+            phase: S.phase;
+        }
+        Text {
+            text: S.busy-text;
+            color: T.sec;
+            font-size: 15px;
+        }
+    }
+    if S.busy-text == "": Rectangle {
+        vertical-stretch: 1;
+        border-radius: 12px;
+        background: T.surface-dim;
+        Scroll {
+            x: 16px;
+            y: 12px;
+            width: parent.width - 32px;
+            height: parent.height - 24px;
+            gap: 14px;
+            for it in S.items: ItemRow {
+                item: it;
+            }
+        }
+    }
+    if S.busy-text == "": Text {
+        text: S.hint;
+        color: T.dim;
+        font-size: 13px;
+    }
+}
+
+component UninstallPage inherits VerticalLayout {
+    spacing: 12px;
+    if S.busy-text != "": VerticalLayout {
+        spacing: 14px;
+        padding-top: 18px;
+        Progress {
+            phase: S.phase;
+        }
+        Text {
+            text: S.busy-text;
+            color: T.sec;
+            font-size: 15px;
+        }
+    }
+    if S.busy-text == "": Rectangle {
+        vertical-stretch: 1;
+        border-radius: 12px;
+        background: T.surface-dim;
+        Scroll {
+            x: 16px;
+            y: 12px;
+            width: parent.width - 32px;
+            height: parent.height - 24px;
+            gap: 8px;
+            for it in S.items: Text {
+                text: it.title;
+                color: T.sec;
+                font-size: 13px;
+                wrap: char-wrap;
+            }
+        }
+    }
+    if S.has-check: Rectangle {
+        height: chk-col.preferred-height + 24px;
+        border-radius: 12px;
+        background: T.surface;
+        border-width: 1px;
+        border-color: T.line;
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                S.set-check(!S.check-checked);
+            }
+        }
+        chk-fs := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                if (e.text == " " || e.text == Key.Return) {
+                    S.set-check(!S.check-checked);
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        HorizontalLayout {
+            padding: 12px;
+            padding-left: 16px;
+            spacing: 14px;
+            VerticalLayout {
+                alignment: start;
+                padding-top: 1px;
+                Rectangle {
+                    width: 22px;
+                    height: 22px;
+                    border-radius: 6px;
+                    border-width: S.check-checked ? 0px : 2px;
+                    border-color: T.dim;
+                    background: S.check-checked ? T.pink : transparent;
+                    if S.check-checked: Path {
+                        width: parent.width;
+                        height: parent.height;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M6.5 12.5 L10.5 16.5 L17.5 8";
+                        stroke: T.base;
+                        stroke-width: 2.6px;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                        fill: transparent;
+                    }
+                }
+            }
+            chk-col := VerticalLayout {
+                spacing: 3px;
+                Text {
+                    text: S.check-label;
+                    color: T.text;
+                    font-family: "Inter SemiBold";
+                    font-weight: 600;
+                    font-size: 15px;
+                }
+                Text {
+                    text: S.check-note;
+                    color: T.sec;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        Ring {
+            on: chk-fs.has-focus;
+            radius: 12px;
+        }
+    }
+}
+
+component AboutPage inherits VerticalLayout {
+    spacing: 12px;
+    Rectangle {
+        width: 140px;
+        height: 96px;
+        border-radius: 16px;
+        background: #FFFFFF;
+        AboutSlint { }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The window
+// ---------------------------------------------------------------------------------------------
+
+export component InstallerWindow inherits Window {
+    title: "ViceTunes Setup";
+    icon: @image-url("../../../assets/icon/icon-64.png");
+    preferred-width: 860px;
+    preferred-height: 560px;
+    min-width: 860px;
+    min-height: 560px;
+    background: T.base;
+    default-font-family: "Inter";
+    default-font-size: 15px;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                S.escape();
+                return accept;
+            }
+            if (e.text == Key.UpArrow) {
+                S.move(-1);
+                return accept;
+            }
+            if (e.text == Key.DownArrow) {
+                S.move(1);
+                return accept;
+            }
+            if (e.text == Key.Return) {
+                S.press-primary();
+                return accept;
+            }
+            return reject;
+        }
+
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            Sidebar { }
+            VerticalLayout {
+                padding-left: 44px;
+                padding-right: 44px;
+                padding-top: 40px;
+                padding-bottom: 28px;
+                spacing: 12px;
+                Text {
+                    text: S.title;
+                    color: T.text;
+                    font-family: "Space Grotesk";
+                    font-weight: 700;
+                    font-size: 30px;
+                    wrap: word-wrap;
+                }
+                if S.lead != "": Text {
+                    text: S.lead;
+                    color: T.sec;
+                    font-size: 16px;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    if S.page == 0: WelcomePage { }
+                    if S.page == 1: FolderPage { }
+                    if S.page == 2: ReviewPage { }
+                    if S.page == 3: WorkingPage { }
+                    if S.page == 4: ResultPage { }
+                    if S.page == 5: LoginPage { }
+                    if S.page == 6: DonePage { }
+                    if S.page == 7: DoctorPage { }
+                    if S.page == 8: UninstallPage { }
+                    if S.page == 9: AboutPage { }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    for b[i] in S.buttons: Btn {
+                        label: b.label;
+                        kind: b.kind;
+                        enabled: b.enabled;
+                        clicked => {
+                            S.press(i);
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    if S.has-primary: Btn {
+                        label: S.primary.label;
+                        kind: 0;
+                        enabled: S.primary.enabled;
+                        clicked => {
+                            S.press-primary();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The program icon is drawn from the same Logo (`--write-icon`).
+export component IconWindow inherits Window {
+    background: transparent;
+    Logo {
+        size: root.width;
+    }
+}

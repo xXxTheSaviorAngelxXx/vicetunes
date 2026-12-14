@@ -1,0 +1,22 @@
+[package]
+name = "shim-testbed"
+description = "Test host and fake app for loading ViceTunes.asi into a process (tests only, never shipped)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "shim-testhost"
+path = "src/bin/shim-testhost.rs"
+
+[[bin]]
+name = "shim-fakeapp"
+path = "src/bin/shim-fakeapp.rs"
+
+[dev-dependencies]
+tempfile = "3"

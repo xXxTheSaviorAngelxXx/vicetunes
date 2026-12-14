@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>{{TITLE}}</title>
+<style>
+:root {
+  --base: #0B0B12; --surface: #1E1A33; --text: #F5F3FF; --muted: #B9B5D6;
+  --pink: #FF4FA3; --cyan: #2EE6F2; --line: #332d52; --danger: #FF7A93;
+}
+* { box-sizing: border-box; }
+html { background: var(--base); }
+body {
+  margin: 0; padding: 40px 20px 80px; color: var(--text); background: var(--base);
+  font: 18px/1.55 "Inter", "Segoe UI", system-ui, sans-serif;
+}
+main { max-width: 720px; margin: 0 auto; }
+h1, h2 { font-family: "Space Grotesk", "Segoe UI", system-ui, sans-serif; margin: 0; letter-spacing: -0.01em; }
+.brand { font: 700 15px/1 "Space Grotesk", "Segoe UI", sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--pink); }
+h1 { font-size: 40px; line-height: 1.1; margin: 14px 0 8px; }
+.lede { color: var(--muted); margin: 0 0 28px; }
+.progress { height: 10px; border-radius: 5px; background: var(--surface); overflow: hidden; margin: 0 0 28px; }
+.progress > i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--pink), var(--cyan)); }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; margin: 0 0 16px; }
+.step.done { border-color: #46406e; }
+.step h2 { font-size: 24px; display: flex; gap: 12px; align-items: center; }
+.num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--base); border: 2px solid var(--pink); color: var(--pink); display: inline-grid; place-items: center; font-size: 17px; }
+.done .num { background: var(--pink); color: var(--base); }
+.step p, .step ol, .step ul { margin: 12px 0 0; color: var(--muted); }
+.step li { margin: 4px 0; }
+.step strong, .step b { color: var(--text); }
+code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 16px; }
+code { background: var(--base); border-radius: 6px; padding: 2px 7px; color: var(--text); }
+.copy { display: flex; gap: 10px; margin-top: 12px; }
+.copy input { flex: 1; }
+a { color: var(--cyan); }
+input[type=text] {
+  width: 100%; min-height: 52px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--base); color: var(--text); font: 17px "Cascadia Mono", Consolas, monospace;
+}
+button, .btn {
+  min-height: 52px; padding: 0 22px; border-radius: 12px; border: 0; cursor: pointer; text-decoration: none;
+  background: var(--pink); color: var(--base); font: 700 17px "Space Grotesk", "Segoe UI", sans-serif;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+button.quiet { background: var(--base); color: var(--text); border: 2px solid var(--line); }
+button:disabled { opacity: .4; cursor: not-allowed; }
+input:focus-visible, button:focus-visible, a:focus-visible, .btn:focus-visible { outline: 4px solid var(--cyan); outline-offset: 2px; }
+.row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.flash { border-radius: 12px; padding: 14px 18px; margin: 0 0 18px; background: var(--surface); border: 2px solid var(--cyan); }
+.flash.err { border-color: var(--danger); }
+.flash.err b { color: var(--danger); }
+.small { font-size: 15px; color: var(--muted); margin-top: 28px; }
+</style>
+</head>
+<body>
+<main>
+{{BODY}}
+</main>
+<script nonce="{{NONCE}}">
+document.querySelectorAll("[data-copy]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var el = document.getElementById(b.getAttribute("data-copy"));
+    el.select();
+    if (navigator.clipboard) { navigator.clipboard.writeText(el.value); }
+    b.textContent = "Copied";
+  });
+});
+</script>
+</body>
+</html>
